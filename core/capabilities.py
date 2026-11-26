@@ -6,7 +6,7 @@ para cargarlas en QGIS. Al ser Python puro se puede probar sin QGIS.
 """
 
 import re
-from xml.etree import ElementTree as ET
+from xml.etree import ElementTree as ET  # nosec B405 - solo se lee lo que pasa _leer_xml (sin entidades)
 
 
 CAPABILITIES = ('WMS_Capabilities', 'WMT_MS_Capabilities', 'Capabilities', 'WFS_Capabilities')  #Respuestas válidas
@@ -27,10 +27,31 @@ def _children(el, name):
     return [c for c in el if _tag(c) == name]
 
 
+class XmlInseguro(ET.ParseError):
+    """La respuesta define entidades XML (lo que usan los ataques «XML bomba» o para leer ficheros del equipo)."""
+
+
+DOCTYPE = re.compile(rb'<!DOCTYPE[^>\[]*(\[[^\]]*\])?\s*>', re.IGNORECASE)
+
+
+def _leer_xml(data):
+    """
+    Lee la respuesta de un servidor, que no es de fiar. Se rechaza si define entidades (<!ENTITY>): un servidor manipulado
+    podría colgar QGIS con un «XML bomba» o intentar leer ficheros del equipo. La declaración <!DOCTYPE> sin entidades,
+    habitual en los WMS 1.1.1, se quita y la respuesta se lee normalmente.
+    """
+    if isinstance(data, str):
+        data = data.encode('utf-8')
+    data = bytes(data or b'')
+    if re.search(rb'<!ENTITY', data, re.IGNORECASE):
+        raise XmlInseguro('entidades XML')
+    return ET.fromstring(DOCTYPE.sub(b'', data, count=1))  # nosec B314 - sin entidades (comprobado arriba)
+
+
 def detect_type(data, default='wms'):
     """Tipo de servicio según la respuesta (una conexión "WMS" de QGIS puede ser en realidad WMTS)."""
     try:
-        root = ET.fromstring(data)
+        root = _leer_xml(data)
     except ET.ParseError:
         return default
     tag = _tag(root)
@@ -49,7 +70,10 @@ def parse_capabilities(data, service_type):
     service_type: 'wms', 'wmts' o 'wfs'. Lanza ValueError si el XML no es válido o es un error del servidor.
     """
     try:
-        root = ET.fromstring(data)
+        root = _leer_xml(data)
+    except XmlInseguro as e:
+        raise ValueError("El servidor ha devuelto una respuesta con definiciones internas (entidades XML) que el plugin no "
+                         "lee por seguridad. Revisa la dirección de la conexión o avisa al responsable del servicio") from e
     except ET.ParseError as e:
         raise ValueError(f"El servidor no ha devuelto la lista de capas ({'respuesta vacía' if not data else 'respuesta no válida'}). "
                          "Prueba más tarde o revisa la dirección de la conexión") from e

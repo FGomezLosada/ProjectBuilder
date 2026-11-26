@@ -198,4 +198,33 @@ def _():
     return True, textos
 
 
+@caso('S12', 'Respuestas XML con DOCTYPE: WMS 1.1.1 legítimo se lee; «XML bomba» y entidades externas se rechazan')
+def _():
+    import time
+    dw = panel()
+    wms111 = (b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE WMT_MS_Capabilities SYSTEM '
+              b'"http://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd" [\n'
+              b'<!ELEMENT VendorSpecificCapabilities EMPTY>\n]>\n<WMT_MS_Capabilities version="1.1.1"><Capability><Layer>'
+              b'<Title>Raiz</Title><SRS>EPSG:25830</SRS><Layer><Name>uno</Name><Title>Capa uno</Title></Layer></Layer>'
+              b'</Capability></WMT_MS_Capabilities>')
+    niveles = ''.join(f'<!ENTITY l{i} "&l{i - 1};&l{i - 1};&l{i - 1};&l{i - 1};&l{i - 1};&l{i - 1};&l{i - 1};&l{i - 1};">'
+                      for i in range(1, 9))
+    bomba = (f'<?xml version="1.0"?><!DOCTYPE WMS_Capabilities [<!ENTITY l0 "ja">{niveles}]>'
+             '<WMS_Capabilities><Capability><Layer><Title>&l8;</Title></Layer></Capability></WMS_Capabilities>').encode()
+    externa = (b'<?xml version="1.0"?><!DOCTYPE WMS_Capabilities [<!ENTITY fuera SYSTEM "file:///C:/Windows/win.ini">]>'
+               b'<WMS_Capabilities><Capability><Layer><Name>x</Name><Title>&fuera;</Title></Layer></Capability>'
+               b'</WMS_Capabilities>')
+    textos, tiempos = {}, {}
+    for nombre, datos in (('wms 1.1.1', wms111), ('bomba', bomba), ('externa', externa)):
+        item = _servicio_desplegable(dw)
+        inicio = time.time()
+        dw._service_layers_received(item, svc.Service.from_dict(item.data(0, comun.dock.SERVICE_ROLE)), Respuesta(datos))
+        tiempos[nombre] = round(time.time() - inicio, 2)
+        textos[nombre] = [item.child(i).text(0) for i in range(item.childCount())]
+    rechazos = [t for n in ('bomba', 'externa') for t in textos[n]]
+    ok = (textos['wms 1.1.1'] == ['Capa uno'] and len(rechazos) == 2 and all('seguridad' in t for t in rechazos)
+          and not any(comun.revisar_mensaje(t) for t in rechazos) and max(tiempos.values()) < 2)
+    return ok, (textos, tiempos)
+
+
 comun.terminar('H05 Servicios web')

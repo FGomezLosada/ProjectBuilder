@@ -149,4 +149,18 @@ def _():
     return resultado is not None and any('temporal' in a for a in avisos), avisos
 
 
+@caso('Z13', 'El campo «Rectángulo» sin elegir dice «Sin indicar» (no cifras de cientos de dígitos), también tras «Limpiar»')
+def _():
+    from qgis.PyQt.QtWidgets import QLineEdit
+    dw = panel()
+    textos = [e.text() for e in dw.zoneExtent.findChildren(QLineEdit)]
+    dw.zoneByExtent.setChecked(True)
+    dw.zoneExtent.setOutputExtentFromUser(QgsRectangle(-3.9, 36.7, -3.8, 36.8), QgsCoordinateReferenceSystem('EPSG:4326'))
+    elegido = not dw.zoneExtent.outputExtent().isNull()
+    dw.reset_form()
+    tras_limpiar = [e.text() for e in dw.zoneExtent.findChildren(QLineEdit)]
+    largos = [t for t in textos + tras_limpiar if len(t) > 60]
+    return (dw.zoneExtent.outputExtent().isNull() and elegido and not largos), (textos, tras_limpiar)
+
+
 comun.terminar('H06 Zona de trabajo')

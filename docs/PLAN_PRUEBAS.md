@@ -20,16 +20,16 @@ Cada herramienta del panel tiene su **batería de casos** automática, que se ej
 | H01 Panel y plugin | `casos_panel_test.py` | 12 | ✅ | ✅ |
 | H02 Árbol de capas | `casos_arbol_test.py` | 18 | ✅ | ✅ |
 | H03 Proyecto abierto · H04 Bases de datos · H13 Estilos | `casos_origenes_test.py` | 14 | ✅ | ✅ |
-| H05 Servicios web | `casos_servicios_test.py` | 11 | ✅ | ✅ |
-| H06 Zona de trabajo | `casos_zona_test.py` | 12 | ✅ | ✅ |
-| H07 Formato y SRC · H08 Nombre y carpeta | `casos_destino_test.py` | 14 | ✅ | ✅ |
-| H09 Crear · H10 Informes | `casos_crear_test.py`, `casos_fondo_test.py` | 14 | ✅ | ✅ |
+| H05 Servicios web | `casos_servicios_test.py` | 12 | ✅ | ✅ |
+| H06 Zona de trabajo | `casos_zona_test.py` | 13 | ✅ | ✅ |
+| H07 Formato y SRC · H08 Nombre y carpeta | `casos_destino_test.py` | 15 | ✅ | ✅ |
+| H09 Crear · H10 Informes | `casos_crear_test.py`, `casos_fondo_test.py` | 15 | ✅ | ✅ |
 | H11 Composiciones | `casos_composiciones_test.py` | 6 | ✅ | ✅ |
 | H12 Configuraciones | `casos_configuraciones_test.py` | 13 | ✅ | ✅ |
 | H14 Formatos y datos de entrada | `casos_formatos_test.py` | 7 | ✅ | ✅ |
 | H15 Mensajes | `auditoria_mensajes_test.py` | 3 | ✅ | ✅ |
 
-Última pasada completa: 20/10/2026, QGIS 3.40.13 y 4.2.2, **TODO CORRECTO** (estas 12 baterías y las 12 pruebas anteriores
+Última pasada completa: 26/11/2026, QGIS 3.40.13 y 4.2.2, **TODO CORRECTO** (estas 12 baterías y las 12 pruebas anteriores
 del uso normal: `smoke_test.py`, `zone_test.py`, `robustez_test.py`...).
 
 ## Cómo se vigilan las reglas 3 y 4 en todos los casos
@@ -134,6 +134,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | S09 | Catálogo `services.json` estropeado: el panel sigue y explica qué hacer | A, M |
 | S10 | Servicio con comillas, «&» y tildes en el nombre, la capa y la dirección | L |
 | S11 | Conexiones de QGIS sin dirección, repetidas o con nombres raros | A |
+| S12 | Respuestas XML con DOCTYPE: WMS 1.1.1 legítimo se lee; «XML bomba» y entidades externas se rechazan con aviso claro | A, M |
 
 ### H06 · Zona de trabajo (`casos_zona_test.py`, además de `zone_test.py`)
 | ID | Caso | Tipo |
@@ -150,6 +151,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | Z10 | Zona imposible de pasar al SRC del proyecto (polo sur con UTM 30N) | A, M |
 | Z11 | Rectángulo en un SRC distinto al del mapa y al del proyecto | L |
 | Z12 | Zona de una capa temporal y configuración guardada con ella | L, M |
+| Z13 | El campo «Rectángulo» sin elegir dice «Sin indicar» (no cifras de cientos de dígitos), también tras «Limpiar» | L |
 
 ### H07 · Formato, SRC y reproyección · H08 · Nombre y carpeta del proyecto (`casos_destino_test.py`, además de `smoke_test.py`)
 | ID | Caso | Tipo |
@@ -167,6 +169,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | F03 | SRC geográfico (EPSG:4326) y SRC personalizado sin código EPSG | L |
 | F04 | Capas con el mismo nombre en carpetas distintas o con distinta extensión | L |
 | F05 | Dos carpetas de origen con el mismo nombre | L |
+| D11 | Carpeta del proyecto que aún no existe, dentro de una donde se pueden crear carpetas pero no ficheros (como C:\) | L |
 | D10 | Carpeta pegada entre comillas («Copiar como ruta de acceso» del Explorador), con espacios o con barras «/» | L, M |
 
 ### H09 · Crear el proyecto · H10 · Informes (`casos_crear_test.py`, `casos_fondo_test.py`, además de `stats_test.py` y `messages_test.py`)
@@ -186,6 +189,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | I04 | «Copiar» deja la tabla para Excel y para Word | N |
 | I05 | Informe de capas sin nada marcado y con una capa que ya no existe | A, M |
 | I06 | Problemas y capas sin datos aparecen en el informe final | N |
+| I07 | Nombres de capa, grupo y SRC del informe, y el tiempo del aviso final, no se parten por la mitad | L |
 
 ### H11 · Composiciones (`casos_composiciones_test.py`, además de `layout_test.py`)
 | ID | Caso | Tipo |
@@ -282,6 +286,10 @@ Cada fallo se convirtió primero en un caso (que falló con el código de entonc
 | F10 | Las tablas internas de SpatiaLite (KNN2, data_licenses) aparecían como capas y se copiaban | Se ocultan |
 | O06 | Una capa en edición con cambios sin guardar se copiaba sin esos cambios, sin avisar | Se avisa antes de empezar, diciendo qué capas |
 | D10 | Una carpeta pegada entre comillas («Copiar como ruta de acceso») se rechazaba con un aviso confuso | Se quitan las comillas y espacios sobrantes |
+| S12 | El análisis de seguridad (Bandit) marcaba la lectura del XML de los servicios; un «XML bomba» se rechazaba con un aviso genérico | Se rechazan las entidades XML con un aviso que lo explica; el DOCTYPE de los WMS 1.1.1 se sigue leyendo |
+| D11 | Una carpeta del proyecto nueva colgando de `C:\` se rechazaba («No se puede escribir en la carpeta C:\»): Windows no deja crear ficheros en `C:\`, pero sí carpetas | Se crea la carpeta de prueba, se comprueba que se puede escribir dentro y se quita |
+| Z13 | El campo «Rectángulo» mostraba una cifra de cientos de dígitos hasta elegir un rectángulo | Dice «Sin indicar» |
+| I07 | Los informes partían por la mitad los nombres de capa, el grupo y el SRC, y el aviso final el tiempo («1 / s») | No se parten (visto al rehacer las capturas del manual) |
 | (pruebas) | Las pruebas modificaban `tests/data/vectorial/multicapa.gpkg` (QGIS abre los GeoPackage en modo escritura) | `run_tests.py` deja `tests/data` como estaba después de cada batería |
 | I02, O03 | En un solo GeoPackage, las capas del proyecto abierto perdían su nombre («Plano 1:5000» → «Plano 1_5000») | Conservan su nombre; solo la tabla lleva el nombre «seguro» |
 | C06 | El aviso de cancelar no decía qué hacer | Explica que no se ha guardado y cómo volver a empezar |

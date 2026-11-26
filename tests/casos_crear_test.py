@@ -243,4 +243,14 @@ def _():
     return not fallos, fallos
 
 
+@caso('I07', 'Nombres de capa y tiempos no se parten por la mitad (informe y aviso de «Proyecto creado»)')
+def _():
+    from qgis.PyQt.QtWidgets import QLabel
+    dw, _resultado = _creado('sin_partir')
+    contenido, _filas = dw.final_report()
+    etiquetas = [w.text() for w in dw.messageBar.findChildren(QLabel) if 'creado' in w.text()]
+    tiempo = bool(etiquetas) and 'en\u00a0' in etiquetas[-1] and '\u00a0s' in etiquetas[-1]
+    return contenido is not None and "<td class='c' nowrap>" in contenido and tiempo, etiquetas
+
+
 comun.terminar('H09-H10 Crear el proyecto e informes')

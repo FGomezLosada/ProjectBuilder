@@ -1,5 +1,19 @@
 # Changelog / Historial de versiones
 
+## 1.0.2 (2026-11-26) · seguridad antes de publicar
+- Las respuestas de los servicios web que definen entidades XML (`<!ENTITY>`, lo que usan los ataques «XML bomba» o para
+  intentar leer ficheros del equipo) se rechazan con un aviso claro, en lugar de «respuesta no válida». La declaración
+  `<!DOCTYPE>` habitual de los WMS 1.1.1 se sigue leyendo. Lo detectó el mismo análisis de seguridad (Bandit) que pasa
+  plugins.qgis.org a cada versión; caso S12 en `casos_servicios_test.py`.
+- Una carpeta del proyecto que aún no existe colgando de `C:\` (p. ej. `C:\Proyectos\Urbanismo`) se rechazaba con «No se
+  puede escribir en la carpeta C:\»: Windows no deja crear ficheros en `C:\`, pero sí carpetas. Ahora se crea de prueba,
+  se comprueba que se puede escribir dentro y se quita (caso D11).
+- El campo «Rectángulo» de la zona mostraba una cifra de cientos de dígitos hasta elegir un rectángulo: ahora dice
+  «Sin indicar» (caso Z13).
+- En los informes, los nombres de capa, el grupo y el SRC ya no se parten por la mitad, y en el aviso de «Proyecto
+  creado» el tiempo («en 2 s») no queda partido entre dos líneas (caso I07).
+- Manual con todas las capturas rehechas en la versión actual (QGIS 3.40, datos de prueba) y guion para rehacerlas.
+
 ## 1.0.1 (2026-10-20) · plan de pruebas por herramienta
 - **Plan de pruebas** (`docs/PLAN_PRUEBAS.md`): cada herramienta del panel tiene su batería de casos (124 casos nuevos en 12
   baterías: uso normal, límite, absurdos y mensajes), que pasa en QGIS 3.40 y 4.2. En todos los casos se vigila que no salga

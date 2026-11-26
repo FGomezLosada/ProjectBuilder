@@ -180,7 +180,7 @@ Con zona de trabajo, las capas WFS solo descargan esa zona.
 
 Activa la casilla para **recortar todas las capas** (vectoriales y ráster) a una zona. Tienes dos formas de definirla:
 - **Capa:** una capa de polígonos abierta en QGIS. Con *Solo los elementos seleccionados*, se usan solo los polígonos seleccionados (por ejemplo, un término municipal). Si quitas esa capa de QGIS, el desplegable se queda vacío y el panel avisa: nunca se recorta por otra capa sin que la elijas tú.
-- **Rectángulo:** con el botón de la derecha eliges la extensión actual del mapa, la de una capa, o dibujas el rectángulo en el mapa.
+- **Rectángulo:** con el botón de la derecha eliges la extensión actual del mapa, la de una capa, o dibujas el rectángulo en el mapa. Mientras no lo elijas, el campo dice «Sin indicar».
 
 **Opciones:**
 - **Margen:** amplía la zona los metros indicados (0 = sin margen).
@@ -199,7 +199,7 @@ Activa la casilla para **recortar todas las capas** (vectoriales y ráster) a un
 ![Sección Proyecto](manual/seccion_proyecto.png)
 
 - **Nombre:** el del fichero `.qgz` y del GeoPackage. También es el título del proyecto.
-- **Carpeta:** dónde se crea. Si no existe, se crea. Puedes elegirla con **…** o pegar la ruta, también tal como la copia el Explorador con *Copiar como ruta de acceso* (entre comillas): el plugin las quita.
+- **Carpeta:** dónde se crea. Si no existe, se crea (también colgando directamente de `C:\`, como `C:\Proyectos\Urbanismo`). Puedes elegirla con **…** o pegar la ruta, también tal como la copia el Explorador con *Copiar como ruta de acceso* (entre comillas): el plugin las quita.
   - **Recomendación:** usa una carpeta **vacía y propia para cada proyecto** (por ejemplo `C:\Proyectos\Urbanismo`), no directamente *Descargas* o *Escritorio*.
   - No puede ser una de las carpetas de origen ni estar dentro de ellas, para no sobrescribir los datos originales.
 - **SRC:** el sistema de referencia del proyecto. Con *Reproyectar todas las capas a este SRC*, todas las capas se transforman a él. Si lo desmarcas, cada capa conserva el suyo y QGIS las reproyecta al vuelo.

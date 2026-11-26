@@ -1245,6 +1245,9 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             self.zoneExtent.setOutputCrs(crs)
             self.zoneExtent.setCurrentExtent(lienzo.extent(), crs)
             self.zoneExtent.setOriginalExtent(lienzo.extent(), crs)
+        # Sin rectángulo elegido, el campo dice «Sin indicar» (si no, QGIS muestra cifras de cientos de dígitos)
+        self.zoneExtent.setNullValueAllowed(True, "Sin indicar: elígelo con el botón de la derecha")
+        self.zoneExtent.clear()
         self.zoneExtent.extentChanged.connect(self.schedule_summary)
         self.zoneMargin.setClearValue(0)
         self.zoneByLayer.toggled.connect(self.update_zone_widgets)
@@ -1398,6 +1401,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         self.zoneByLayer.setChecked(True)
         self.zoneSelected.setChecked(False)
         self.zoneMargin.setValue(0)
+        self.zoneExtent.clear()
         self.zoneAddLayer.setChecked(True)
         self.servicesFilter.clear()
         for item in self._service_leaves():
@@ -2416,7 +2420,11 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
 
     @staticmethod
     def _check_writable(folder_project):
-        """Se comprueba que se puede escribir en la carpeta (o en la más cercana que ya exista). Mensaje o None."""
+        """
+        Se comprueba que se podrá crear la carpeta del proyecto (si no existe) y escribir en ella. Mensaje o None.
+        Si no existe, se crea de prueba y se quita después: en algunas carpetas (como C:\\) Windows deja crear carpetas
+        pero no ficheros, así que probar a escribir un fichero en la de encima rechazaría destinos válidos.
+        """
         existente = folder_project
         while not os.path.exists(existente):
             superior = os.path.dirname(existente)
@@ -2424,13 +2432,30 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
                 return (f"No se puede llegar a {folder_project}: comprueba que la unidad o la carpeta de red está "
                         "conectada, o elige otra carpeta con el botón «…»")
             existente = superior
-        prueba = os.path.join(existente, f".projectbuilder_prueba_{os.getpid()}_{time.monotonic_ns()}")
-        try:  #Un solo intento (tempfile, en Windows, reintenta miles de veces si la carpeta tiene el permiso denegado)
+        creadas = []  #Carpetas creadas para la prueba (de la más alta a la más profunda), para quitarlas después
+        carpeta = existente
+        try:
+            for parte in os.path.relpath(folder_project, existente).split(os.sep):
+                if parte in ('', '.'):
+                    continue
+                carpeta = os.path.join(carpeta, parte)
+                os.mkdir(carpeta)
+                creadas.append(carpeta)
+            prueba = os.path.join(folder_project, f".projectbuilder_prueba_{os.getpid()}_{time.monotonic_ns()}")
+            #Un solo intento (tempfile, en Windows, reintenta miles de veces si la carpeta tiene el permiso denegado)
             descriptor = os.open(prueba, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             os.close(descriptor)
             os.remove(prueba)
         except OSError as e:
-            return f"No se puede escribir en la carpeta {existente}: {mensajes.explicar(e, 'Elige otra carpeta')}"
+            #Dónde ha fallado: al crear una carpeta (en la de encima) o al escribir dentro de la del proyecto
+            donde = folder_project if os.path.isdir(folder_project) else os.path.dirname(carpeta)
+            return f"No se puede escribir en la carpeta {donde}: {mensajes.explicar(e, 'Elige otra carpeta')}"
+        finally:
+            for creada in reversed(creadas):  #La prueba no deja carpetas vacías: la exportación las creará
+                try:
+                    os.rmdir(creada)
+                except OSError:
+                    pass
         return None
 
     def _partial_paths(self, raiz):
@@ -2701,7 +2726,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
     @staticmethod
     def _duration(segundos):
         segundos = int(round(segundos))
-        return f"{segundos} s" if segundos < 60 else f"{segundos // 60} min {segundos % 60} s"
+        # Espacios que no se parten (\u00a0): el número y su unidad nunca quedan en líneas distintas
+        return f"{segundos}\u00a0s" if segundos < 60 else f"{segundos // 60}\u00a0min {segundos % 60}\u00a0s"
 
     def show_success(self, path_file, empty=(), errors=(), summary=None):
         """
@@ -2716,7 +2742,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         if resumen.get('tamano') is not None:
             partes.append(info.human_size(resumen['tamano']))
         if resumen.get('segundos') is not None:
-            partes.append(f"en {self._duration(resumen['segundos'])}")
+            partes.append(f"en\u00a0{self._duration(resumen['segundos'])}")
         if empty:  #Capas sin nada dentro de la zona de trabajo: no se han añadido (no es un error)
             partes.append(f"{len(empty)} sin datos en la zona")
         if errors:

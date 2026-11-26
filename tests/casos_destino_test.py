@@ -229,4 +229,27 @@ def _():
     return not fallos, fallos
 
 
+@caso('D11', 'Carpeta del proyecto que aún no existe, dentro de una donde se pueden crear carpetas pero no ficheros (como C:\\)')
+def _():
+    if os.name != 'nt':
+        return True, 'solo en Windows'
+    raiz = comun.carpeta('como_unidad_c')
+    todos = '*S-1-1-0'
+    subprocess.run(['icacls', raiz, '/deny', f'{todos}:(WD)'], capture_output=True)  #Sin crear ficheros, sí carpetas
+    try:
+        destino = os.path.join(raiz, 'Proyectos', 'Urbanismo')
+        dw = _panel_listo('como_c', destino=destino)
+        resultado = comun.crear(dw)
+        # Si las comprobaciones fallan por otro motivo, no deben dejar carpetas vacías creadas
+        otro = os.path.join(raiz, 'Otra', 'Sub')
+        dw2 = _panel_listo('como_c2', destino=otro)
+        dw2.selectProjection.setCrs(comun.QgsCoordinateReferenceSystem())
+        _rechaza(dw2, 'SRC')
+        sin_restos = not os.path.exists(os.path.join(raiz, 'Otra'))
+    finally:
+        subprocess.run(['icacls', raiz, '/remove:d', todos], capture_output=True)
+    creado = resultado is not None and os.path.isfile(os.path.join(destino, 'como_c.qgz'))
+    return creado and sin_restos, (resultado and resultado['proyecto'], sin_restos, comun.avisos())
+
+
 comun.terminar('H07-H08 Formato, SRC, nombre y carpeta')

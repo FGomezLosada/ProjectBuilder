@@ -72,7 +72,7 @@ dw.pathFolderProject.setText(destino)
 dw.nameProject.setText("avisos")
 dw.selectProjection.setCrs(QgsCoordinateReferenceSystem("EPSG:25830"))
 dw.create_project(background=False)
-texto_final = _texto(barra) or ''
+texto_final = (_texto(barra) or '').replace('\u00a0', ' ')  #Número y unidad van con espacio que no se parte
 item_final = barra.currentItem()
 botones = [b.text() for b in item_final.findChildren(QPushButton)] if item_final is not None else []
 paso3 = (texto_final.startswith("Proyecto «avisos» creado") and "2 capas" in texto_final and " en " in texto_final
@@ -93,7 +93,7 @@ paso4b = dialogos == [("ProjectBuilder · Proyecto creado", 2)]
 # 5. Con problemas: el informe final sale en naranja y los lista
 dw.show_success(os.path.join(destino, "avisos.qgz"), empty=['vacia'], errors=['No se pudo copiar la capa X'],
                 summary={'capas': 1, 'segundos': 75, 'tamano': 2048})
-texto_problemas = _texto(barra) or ''
+texto_problemas = (_texto(barra) or '').replace('\u00a0', ' ')  #Número y unidad van con espacio que no se parte
 contenido_p, _ = dw.final_report()
 paso5 = (barra.currentItem().level() == Qgis.MessageLevel.Warning and "1 problema" in texto_problemas
          and "1 min 15 s" in texto_problemas and "1 sin datos en la zona" in texto_problemas
