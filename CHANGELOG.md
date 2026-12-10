@@ -9,7 +9,8 @@
 - **Quitar**: quita lo elegido (también una subcarpeta o un fichero) y la configuración lo recuerda (A21). En el bloque
   «Proyecto abierto en QGIS», desmarca la capa en vez de negarse (A19).
 - **Capas arrastradas desde el panel Capas de QGIS**: se marcan en «Proyecto abierto en QGIS» y se dice (A19).
-- **Avisos que no se cortan** con el panel estrecho: el texto se ajusta en varias líneas (P12). Ningún aviso nombra
+- **Avisos que no se cortan** con el panel estrecho: el texto se ajusta en varias líneas y ocupa todo el ancho de la
+  banda (P12, P14). Ningún aviso nombra
   botones que ya no existen («+», «−») (P13).
 - **Buscar**: al borrar la búsqueda, las carpetas vuelven a quedar como estaban (A20).
 - **Configuraciones**: importar la misma configuración otra vez ya no crea «(2)», «(3)»…; si es distinta, pregunta antes de

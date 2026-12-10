@@ -329,4 +329,30 @@ def _():
     return not malos, malos
 
 
+@caso('P14', 'El texto de un aviso ocupa todo el ancho de la banda (no una columna estrecha en el centro)')
+def _():
+    from qgis.PyQt.QtWidgets import QLabel
+    dw = panel()
+    dw.setFloating(True)
+    dw.resize(500, 700)
+    dw.show()
+    comun.procesar_eventos(0.2)
+    texto = ("Panel vacío. Se quedan, sin nada marcado, el bloque «Proyecto abierto en QGIS», que refleja lo que tienes "
+             "abierto en QGIS")
+    dw.messageBar.clearWidgets()
+    dw.notify(texto)
+    comun.procesar_eventos(0.3)
+    etiqueta = next((w for w in dw.messageBar.findChildren(QLabel) if w.isVisible() and w.text() == texto), None)
+    if etiqueta is None:
+        dw.hide()
+        return False, 'no se ve el aviso'
+    #A los lados solo la pausa del temporizador con el icono, y la ×: menos de 100 px cada lado. El resto, para el texto
+    #(en la 1.0.3 el texto iba en una columna centrada: unos 320 px libres a cada lado en un panel de 700)
+    ancho, banda = etiqueta.width(), dw.messageBar.width()
+    izquierda = etiqueta.mapTo(dw.messageBar, etiqueta.rect().topLeft()).x()
+    derecha = banda - (izquierda + ancho)
+    dw.hide()
+    return izquierda <= 100 and derecha <= 100, (ancho, banda, izquierda, derecha)
+
+
 comun.terminar('H01 Panel y plugin')

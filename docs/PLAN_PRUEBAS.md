@@ -17,7 +17,7 @@ Cada herramienta del panel tiene su **batería de casos** automática, que se ej
 
 | Herramienta | Batería | Casos | 3.40 | 4.2 |
 |---|---|---|---|---|
-| H01 Panel y plugin | `casos_panel_test.py` | 14 | ✅ | ✅ |
+| H01 Panel y plugin | `casos_panel_test.py` | 15 | ✅ | ✅ |
 | H02 Árbol de capas | `casos_arbol_test.py` | 21 | ✅ | ✅ |
 | H03 Proyecto abierto · H04 Bases de datos · H13 Estilos | `casos_origenes_test.py` | 14 | ✅ | ✅ |
 | H05 Servicios web | `casos_servicios_test.py` | 12 | ✅ | ✅ |
@@ -80,6 +80,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | P11 | Plugin instalado en un perfil de Windows con tildes y eñes (C:\Users\José Muñoz\...) | L |
 | P12 | Avisos de una línea con el panel estrecho (300 px): se leen enteros, sin cortarse ni barra de desplazamiento | L, M |
 | P13 | Ningún aviso nombra botones que ya no existen («+», «−») | M |
+| P14 | El texto de un aviso ocupa todo el ancho de la banda, no una columna estrecha en el centro | L |
 | R01 | Resumen en vivo: plurales, sin capas, con nombre y carpeta, SRC sin código EPSG | N, L |
 
 ### H02 · Árbol de capas (`casos_arbol_test.py`, además de `tree_test.py`)
@@ -311,6 +312,7 @@ Cada fallo se convirtió primero en un caso (que falló con el código de entonc
 | K14 | Prueba manual (fila 6): tras «Limpiar» no se entendía por qué seguían el bloque del proyecto abierto y las plantillas | Aviso y ayuda del botón que lo explican |
 | K15 | Prueba manual (fila 7): guardar la configuración cargada no preguntaba y parecía un fallo | Correcto así (como cualquier «Guardar»); el aviso dice «actualizada» |
 | K06 | Prueba manual (fila 8): importar la misma configuración creaba «(2)», «(3)»... cada vez | Si ya está igual, no se duplica; si es distinta, pregunta antes de sustituirla |
+| P14 | Prueba manual de la 1.0.3 (10/12/2026): los avisos se leían enteros, pero en una columna estrecha en el centro de la banda | El texto ocupa todo el ancho |
 | P13 | Prueba manual (fila 9, G4): un aviso decía «añádela de nuevo con +», botón que ya no existe | Se nombran los botones como se ven |
 | (I6) | Prueba manual (fila 10): un proyecto guardado en QGIS 4.2 se abre en 3.40 sin SRC y sin sus servicios web | No es del plugin: QGIS 4 guarda así cualquier proyecto (comprobado con un proyecto hecho sin el plugin). Se explica en el manual (preguntas frecuentes). Al revés (3.40 → 4.2) se abre bien |
 | (pruebas) | Las pruebas de QGIS 4.2 se quedaban paradas al arrancar por miles de claves de registro que dejan otras baterías | Las pruebas arrancan QGIS con una organización propia |

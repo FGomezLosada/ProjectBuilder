@@ -1404,6 +1404,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         # Etiqueta con ajuste de línea (no el texto de una línea de QgsMessageBar, que en un panel estrecho se corta con
         # una barra de desplazamiento: fila 1 de la prueba manual, caso P12). Los detalles, debajo con «Más».
         contenido = QtWidgets.QWidget(self.messageBar)
+        ancho = QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred
+        contenido.setSizePolicy(*ancho)  #Todo el ancho de la banda, no una columna estrecha en el centro (caso P14)
         caja = QVBoxLayout(contenido)
         caja.setContentsMargins(0, 0, 0, 0)
         caja.setSpacing(2)
@@ -1412,6 +1414,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
                 continue
             etiqueta = QtWidgets.QLabel(texto, contenido)
             etiqueta.setWordWrap(True)
+            etiqueta.setSizePolicy(*ancho)
             etiqueta.setTextFormat(Qt.TextFormat.PlainText)
             etiqueta.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)  #Se puede copiar
             etiqueta.setVisible(not oculto)
@@ -1424,8 +1427,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             boton.clicked.connect(lambda *a, d=detalles, b=boton: (d.setVisible(not d.isVisible()),
                                                                    b.setText("Menos" if d.isVisible() else "Más")))
             caja.addWidget(boton, 0, Qt.AlignmentFlag.AlignLeft)
-        mensaje = self.messageBar.createMessage(contenido)
-        self.messageBar.pushWidget(mensaje, level, duration)
+        self.messageBar.pushWidget(contenido, level, duration)  #Directo: con createMessage quedaba dentro de otro aviso, más estrecho
         return None
 
     def warn(self, message):
