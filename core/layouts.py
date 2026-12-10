@@ -45,7 +45,7 @@ def qgis_templates():
 
 def project_layouts(project):
     """Nombres de las composiciones de impresión de un proyecto (p. ej. el que está abierto en QGIS)."""
-    return sorted((l.name() for l in project.layoutManager().printLayouts()), key=str.lower)
+    return sorted((composicion.name() for composicion in project.layoutManager().printLayouts()), key=str.lower)
 
 
 def snapshot_layout(project, name):
@@ -83,7 +83,7 @@ def check_template(path):
 
 
 def _unique_name(project, name):
-    usados = {l.name().lower() for l in project.layoutManager().layouts()}
+    usados = {composicion.name().lower() for composicion in project.layoutManager().layouts()}
     candidato, n = name, 2
     while candidato.lower() in usados:
         candidato = f"{name} ({n})"

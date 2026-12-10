@@ -139,7 +139,7 @@ def _version():
     """Versión del plugin (de metadata.txt), para el pie del informe."""
     try:
         with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'metadata.txt'), encoding='utf-8') as f:
-            return next((l.split('=', 1)[1].strip() for l in f if l.startswith('version=')), '')
+            return next((linea.split('=', 1)[1].strip() for linea in f if linea.startswith('version=')), '')
     except OSError:
         return ''
 
