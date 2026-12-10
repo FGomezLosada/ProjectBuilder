@@ -12,6 +12,9 @@ Cada herramienta del panel tiene su **batería de casos** automática, que se ej
 3. **Ningún caso, por absurdo que sea, puede dar un error de Python o abrir una ventana: tiene que dar un mensaje claro
    en el panel.**
 4. **Los mensajes también se prueban: deben decir qué pasa y qué hacer.**
+5. **Antes de subir a plugins.qgis.org, Bandit sin ningún aviso, tampoco de gravedad baja.** El repositorio bloquea la
+   versión con cualquier aviso de Bandit (bloqueó la 1.0.3 por cuatro `try/except/pass` de gravedad baja). Un error que
+   se ignora se anota en el registro de mensajes de QGIS. `tools/package.py` pasa Bandit y no crea el ZIP si hay avisos.
 
 ## Estado por herramienta
 
@@ -303,6 +306,7 @@ Cada fallo se convirtió primero en un caso (que falló con el código de entonc
 | (pruebas) | Las pruebas modificaban `tests/data/vectorial/multicapa.gpkg` (QGIS abre los GeoPackage en modo escritura) | `run_tests.py` deja `tests/data` como estaba después de cada batería |
 | I02, O03 | En un solo GeoPackage, las capas del proyecto abierto perdían su nombre («Plano 1:5000» → «Plano 1_5000») | Conservan su nombre; solo la tabla lleva el nombre «seguro» |
 | C06 | El aviso de cancelar no decía qué hacer | Explica que no se ha guardado y cómo volver a empezar |
+| (regla 5) | plugins.qgis.org bloqueó la 1.0.3: cuatro avisos de Bandit de gravedad baja (B110/B112) en exporter.py, project.py, services.py y el panel | Esos errores se anotan en el registro de mensajes; `tools/package.py` pasa Bandit antes de crear el ZIP |
 | A19 | Prueba manual (10/12/2026, fila 1): arrastrar una capa desde el panel Capas no hacía nada visible, «Quitar» se negaba en el bloque del proyecto abierto y su aviso se cortaba | Se marca en «Proyecto abierto» y se dice; «Quitar» desmarca; aviso corto |
 | P12 | Prueba manual (fila 1): los avisos de una línea se cortaban con el panel estrecho (barra de desplazamiento) | Los avisos ajustan el texto en varias líneas; los detalles, con «Más» |
 | A20 | Prueba manual (fila 2): al borrar la búsqueda quedaban desplegadas todas las carpetas | Cada carpeta vuelve a estar como antes de buscar |

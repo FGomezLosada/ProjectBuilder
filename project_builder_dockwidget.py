@@ -175,8 +175,9 @@ def protegido(accion):
                         self.warn(f"No se ha podido {accion}: {mensajes.explicar(e)}.\n"
                                   "Lo que tenías en el panel se conserva. Si vuelve a pasar, copia el detalle de "
                                   "Ver → Paneles → Registro de mensajes (pestaña ProjectBuilder) y envíaselo al autor del plugin.")
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as aviso:  # noqa: BLE001 (ni el aviso se pudo mostrar: queda al menos en el registro)
+                    QgsMessageLog.logMessage(f"No se pudo mostrar el aviso de error: {aviso}", 'ProjectBuilder',
+                                             Qgis.MessageLevel.Critical)
                 return None
         return envoltorio
     return decorador

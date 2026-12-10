@@ -1,5 +1,11 @@
 # Changelog / Historial de versiones
 
+## 1.0.4 (2026-12-10) · revisión de seguridad de plugins.qgis.org
+- plugins.qgis.org bloqueó la 1.0.3 por cuatro avisos de Bandit de gravedad baja (B110 y B112: `try/except/pass` y
+  `try/except/continue`). Esos errores ya no se ignoran sin más: se anotan en el registro de mensajes de QGIS
+  (pestaña ProjectBuilder). El funcionamiento no cambia.
+- `tools/package.py` pasa Bandit antes de crear el ZIP y se detiene con cualquier aviso, aunque sea de gravedad baja.
+
 ## 1.0.3 (2026-12-10) · correcciones de la prueba manual final
 - **Botón «Cancelar»** junto a «Crear proyecto» mientras se crea; antes solo se podía cancelar desde la barra de tareas de
   QGIS (C09).

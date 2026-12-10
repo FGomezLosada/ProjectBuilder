@@ -6,6 +6,7 @@ from qgis.core import (
     Qgis,
     QgsLayerTreeGroup,
     QgsLayerTreeLayer,
+    QgsMessageLog,
     QgsProject,
     QgsRasterLayer,
     QgsVectorLayer,
@@ -67,8 +68,9 @@ def save_style_in_geopackage(layer):
             guardar("default", "ProjectBuilder", True, "")
         else:
             layer.saveStyleToDatabase("default", "ProjectBuilder", True, "")
-    except Exception:  # noqa: BLE001 (si no se puede guardar dentro, el estilo sigue guardado en el proyecto)
-        pass
+    except Exception as e:  # noqa: BLE001 (si no se puede guardar dentro, el estilo sigue guardado en el proyecto)
+        QgsMessageLog.logMessage(f"El estilo de «{layer.name()}» no se pudo guardar dentro de su GeoPackage ({e}); "
+                                 "queda guardado en el proyecto", 'ProjectBuilder', Qgis.MessageLevel.Info)
 
 
 def _apply_style(layer, qml, save_in_geopackage=False):

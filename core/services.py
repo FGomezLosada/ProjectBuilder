@@ -303,13 +303,15 @@ def qgis_connections():
     Conexiones WMS/WMTS y WFS guardadas en QGIS, como Service sin capa (se despliegan para ver sus capas).
     Solo se leen; el plugin nunca las modifica.
     """
-    from qgis.core import QgsOwsConnection
+    from qgis.core import Qgis, QgsMessageLog, QgsOwsConnection
     conexiones = []
     for tipo in ('WMS', 'WFS'):
         try:
             nombres = QgsOwsConnection.connectionList(tipo)
-        except Exception:  #Si una versión de QGIS cambia esta API, simplemente no se listan
-            continue
+        except Exception as e:  # noqa: BLE001 (si una versión de QGIS cambia esta API, simplemente no se listan)
+            QgsMessageLog.logMessage(f"No se pueden leer las conexiones {tipo} de QGIS: {e}", 'ProjectBuilder',
+                                     Qgis.MessageLevel.Info)
+            nombres = []
         for nombre in nombres:
             uri = QgsOwsConnection(tipo, nombre).uri()
             url = uri.param('url')

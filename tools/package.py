@@ -9,7 +9,9 @@ y SOLO los ficheros del plugin: ni pruebas, ni documentación de desarrollo, ni 
 Comprueba además que metadata.txt tiene los campos obligatorios.
 """
 import configparser
+import json
 import os
+import subprocess  # nosec B404 (solo para lanzar bandit sobre el propio plugin)
 import sys
 import zipfile
 
@@ -50,8 +52,46 @@ def ficheros():
     return lista
 
 
+def _python():
+    """
+    El intérprete de Python con el que lanzar Bandit, o None. Dentro de QGIS, sys.executable es el propio QGIS (lanzarlo
+    abre otra ventana de QGIS): solo se usa si de verdad es un python.
+    """
+    nombre = os.path.basename(sys.executable or '').lower()
+    return sys.executable if nombre.startswith('python') else None
+
+
+def revisar_seguridad():
+    """
+    Pasa Bandit a los .py del ZIP, como hace plugins.qgis.org al subirlo. Allí CUALQUIER aviso de Bandit, aunque sea de
+    gravedad baja (p. ej. «try/except/pass»), bloquea la versión (pasó con la 1.0.3): aquí también se para el empaquetado.
+    """
+    codigo = [ruta for ruta, _ in ficheros() if ruta.endswith('.py')]
+    python = _python()
+    if python is None:
+        print("AVISO: no se ha pasado Bandit (este script se ha lanzado desde QGIS y no desde Python). Lánzalo con "
+              "«python tools/package.py», o pasa Bandit antes de subir el ZIP")
+        return
+    try:
+        salida = subprocess.run([python, '-m', 'bandit', '-q', '-f', 'json', *codigo],  # nosec B603
+                                capture_output=True, text=True, check=False, timeout=120)
+        resultado = json.loads(salida.stdout or '{}')
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        resultado = None
+    if not resultado or 'results' not in resultado:
+        print("AVISO: no se ha podido pasar Bandit (pip install bandit). Compruébalo antes de subir el ZIP: "
+              "plugins.qgis.org bloquea la versión con cualquier aviso de Bandit")
+        return
+    avisos = [f"{os.path.relpath(r['filename'], RAIZ)}:{r['line_number']} {r['test_id']} {r['issue_text']}"
+              for r in resultado['results']]
+    if avisos:
+        sys.exit("Bandit encuentra avisos que bloquearían el plugin en plugins.qgis.org:\n  " + "\n  ".join(avisos))
+    print(f"Bandit: ningún aviso en {len(codigo)} ficheros .py")
+
+
 def main():
     general = leer_metadata()
+    revisar_seguridad()
     version = general['version'].strip()
     etiqueta = os.environ.get('GITHUB_REF_NAME', '')  #En GitHub Actions: la etiqueta que lanza la publicación
     if etiqueta.startswith('v') and etiqueta[1:] != version:

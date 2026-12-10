@@ -9,6 +9,7 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsCsException,
     QgsDataSourceUri,
+    QgsMessageLog,
     QgsProcessingUtils,
     QgsProject,
     QgsProviderRegistry,
@@ -313,8 +314,9 @@ def _export_raster(path_source, path_target, crs, feedback, zone=None, notes=Non
     _check_written(temporal, path_source)
     try:
         _run("gdal:translate", {'INPUT': temporal, 'OUTPUT': path_target}, feedback=feedback)
-    except Exception:  # noqa: BLE001 (se comprueba abajo si se ha escrito)
-        pass
+    except Exception as e:  # noqa: BLE001 (se comprueba abajo si se ha escrito; si no, se deja en GeoTIFF)
+        QgsMessageLog.logMessage(f"No se pudo convertir {temporal} a {path_target}: {e}. Se guarda como GeoTIFF",
+                                 'ProjectBuilder', Qgis.MessageLevel.Info)
     if os.path.isfile(path_target):
         return path_target
     geotiff = os.path.splitext(path_target)[0] + '.tif'  #Formato que GDAL no puede escribir aquí: se queda en GeoTIFF
