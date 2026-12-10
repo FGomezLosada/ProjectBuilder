@@ -44,4 +44,19 @@ def _():
     return terminado and comun.avisado('cancelad') and dw.createProject.isEnabled(), comun.avisos()
 
 
+@caso('C09', 'Mientras se crea hay un botón «Cancelar» a la vista; al pulsarlo se cancela, se explica y todo vuelve a estar disponible')
+def _():
+    dw = panel()
+    comun.preparar(dw, [VECTORIAL, RASTER], ['vectorial', 'raster'], comun.carpeta('cancelar_boton'), 'cancelado_boton')
+    dw.create_project()
+    boton = getattr(dw, 'cancelButton', None)
+    durante = (boton is not None and not boton.isHidden() and boton.isEnabled() and not dw.createProject.isEnabled()
+               and 'cancelar' in boton.text().lower())
+    if boton is not None:
+        boton.click()
+    terminado = _esperar(dw)
+    despues = boton is not None and boton.isHidden() and dw.createProject.isEnabled()
+    return durante and terminado and despues and comun.avisado('cancelad'), (durante, despues, comun.avisos())
+
+
 comun.terminar('H09 Crear en segundo plano')

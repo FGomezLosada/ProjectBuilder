@@ -250,7 +250,30 @@ def _():
     contenido, _filas = dw.final_report()
     etiquetas = [w.text() for w in dw.messageBar.findChildren(QLabel) if 'creado' in w.text()]
     tiempo = bool(etiquetas) and 'en\u00a0' in etiquetas[-1] and '\u00a0s' in etiquetas[-1]
-    return contenido is not None and "<td class='c' nowrap>" in contenido and tiempo, etiquetas
+    #Los nombres tienen su columna ancha (I08) y se pueden buscar tal cual en el informe (sin caracteres invisibles)
+    return contenido is not None and '<td>zonas_4326</td>' in contenido and tiempo, etiquetas
+
+
+@caso('I08', 'Informe en PDF legible en A4: cabecera repetida en cada página, columnas de ancho fijo y «Detalle» sin repetir datos')
+def _():
+    from qgis.PyQt.QtGui import QTextDocument, QTextTable
+    from project_builder.core import stats
+    dw, resultado = _creado('pdf_legible')
+    contenido, filas = dw.final_report()
+    if contenido is None:
+        return False, comun.avisos()
+    documento = QTextDocument()
+    documento.setHtml(contenido)
+    tablas = [f for f in documento.rootFrame().childFrames() if isinstance(f, QTextTable)]
+    capas = next((t for t in tablas if t.columns() == 8), None)
+    anchos = [round(c.rawValue()) for c in capas.format().columnWidthConstraints()] if capas else []
+    cabecera = capas.format().headerRowCount() if capas else 0
+    ficheros = [f['detalle'] for f in filas if '.gpkg' in f['detalle']]  #«en proyecto.gpkg»: no aporta nada en cada fila
+    ruta = os.path.join(comun.carpeta('pdf_legible_salida'), 'informe.pdf')
+    stats.save_report(ruta, contenido, filas)
+    ok = (cabecera == 1 and len(anchos) == 8 and anchos[0] >= 22 and anchos[7] >= 18 and not ficheros
+          and os.path.getsize(ruta) > 1000)
+    return ok, (cabecera, anchos, ficheros)
 
 
 comun.terminar('H09-H10 Crear el proyecto e informes')

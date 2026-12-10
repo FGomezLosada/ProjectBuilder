@@ -129,17 +129,40 @@ def _():
     return not fallos and dw.configCombo.count() == antes, (fallos, comun.avisos())
 
 
-@caso('K06', 'Importar una configuración válida dos veces: la segunda se guarda como «nombre (2)»')
+@caso('K06', 'Importar la misma configuración dos veces no la duplica; una distinta con el mismo nombre pregunta antes de sustituirla')
 def _():
     dw = panel()
     dw.add_source_folder(VECTORIAL)
     _guardar(dw, 'compartida')
-    exportada = os.path.join(comun.carpeta('exportar'), 'compartida.json')
+    carpeta = comun.carpeta('exportar')
+    exportada = os.path.join(carpeta, 'compartida.json')
     _elegir(dw, 'compartida')
     dw.ask_config_file = lambda guardar, propuesta='': exportada
     dw.export_current_config()
     dw.import_config_file(ruta=exportada)
-    return dw.configCombo.findText('compartida (2)') > 0, [dw.configCombo.itemText(i) for i in range(dw.configCombo.count())]
+    dw.import_config_file(ruta=exportada)
+
+    def nombres():
+        return [dw.configCombo.itemText(i) for i in range(1, dw.configCombo.count()) if dw.configCombo.itemText(i).startswith('compartida')]
+
+    sin_duplicar = nombres() == ['compartida']
+    with open(exportada, encoding='utf-8') as f:
+        datos = json.load(f)
+    datos['capas']['carpetas'] = [os.path.join(comun.DATA, 'raster')]
+    distinta = _escribir(os.path.join(carpeta, 'compartida_de_otro.json'), datos)
+    comun.VENTANAS.clear()
+    comun.RESPUESTAS['question'] = QMessageBox.StandardButton.No
+    dw.import_config_file(ruta=distinta)
+    pregunta = any(t == 'question' and 'compartida' in v for t, v in comun.VENTANAS)
+    con_2 = nombres() == ['compartida', 'compartida (2)']
+    dw.import_config_file(ruta=distinta)  #Otra vez la misma: ya está como «compartida (2)», no se crea la (3)
+    sin_3 = nombres() == ['compartida', 'compartida (2)']
+    datos['capas']['carpetas'] = []
+    otra = _escribir(os.path.join(carpeta, 'compartida_vacia.json'), datos)
+    comun.RESPUESTAS['question'] = QMessageBox.StandardButton.Yes
+    dw.import_config_file(ruta=otra)
+    sustituida = configs.load_config(configs.config_path('compartida'))['capas']['carpetas'] == [] and len(nombres()) == 2
+    return sin_duplicar and pregunta and con_2 and sin_3 and sustituida, (sin_duplicar, pregunta, con_2, sin_3, sustituida, nombres())
 
 
 @caso('K07', 'Exportar: sin elegir configuración y a una carpeta sin permiso')
@@ -264,6 +287,40 @@ def _():
           and not any(os.path.normcase(r) == os.path.normcase(danada) for r in plantillas)
           and comun.avisado('rota.json') and comun.avisado('danada.qpt'))
     return ok, (cargada, plantillas, comun.avisos())
+
+
+@caso('K14', '«Limpiar» explica lo que se queda en el panel (proyecto abierto en QGIS y plantillas) y su ayuda lo dice')
+def _():
+    from qgis.core import QgsProject, QgsVectorLayer
+    capa = QgsVectorLayer(os.path.join(VECTORIAL, 'lugares_4326.geojson'), 'lugares abiertos', 'ogr')
+    QgsProject.instance().addMapLayer(capa)
+    try:
+        dw = panel()
+        dw.add_source_folder(VECTORIAL)
+        comun.dock.ProjectBuilderDockWidget.load_project_layers(dw)
+        comun.MENSAJES.clear()
+        dw.resetButton.click()
+        explicado = comun.avisado('Proyecto abierto en QGIS') and 'Proyecto abierto en QGIS' in dw.resetButton.toolTip()
+        vacio = dw.source_folders() == []
+        comun.MENSAJES.clear()
+        dw.apply_config({'capas': {'carpetas': [VECTORIAL]}})  #Cargar una configuración también limpia, pero sin ese aviso
+        sin_aviso_al_cargar = not comun.avisado('Proyecto abierto en QGIS')
+    finally:
+        QgsProject.instance().removeMapLayer(capa.id())
+    return explicado and vacio and sin_aviso_al_cargar, (dw.resetButton.toolTip(), comun.avisos())
+
+
+@caso('K15', 'Guardar otra vez la configuración que está cargada: se actualiza sin preguntar y el aviso dice «actualizada»')
+def _():
+    dw = panel()
+    dw.add_source_folder(VECTORIAL)
+    _guardar(dw, 'mia')
+    _elegir(dw, 'mia')
+    comun.VENTANAS.clear()
+    comun.MENSAJES.clear()
+    _guardar(dw, 'mia')
+    preguntas = [v for t, v in comun.VENTANAS if t == 'question']
+    return not preguntas and comun.avisado('mia', 'actualizada'), (preguntas, comun.avisos())
 
 
 comun.terminar('H12 Configuraciones')

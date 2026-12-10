@@ -135,11 +135,12 @@ def export_config(name, destination):
     return destination
 
 
-def import_config(path):
-    """
-    Añade a mis configuraciones la de un fichero .json (por ejemplo, de un compañero). Si ya hay una con ese nombre,
-    se guarda como «nombre (2)», «nombre (3)»... para no perder ninguna. Devuelve el nombre con el que queda.
-    """
+def _contenido(datos):
+    """Lo que importa de una configuración para compararla con otra (sin su nombre ni la versión del plugin)."""
+    return json.dumps({k: v for k, v in datos.items() if k not in ('nombre', 'version')}, sort_keys=True, ensure_ascii=False)
+
+
+def _leer_importable(path):
     if not os.path.isfile(path):
         raise ConfigError(f"No se encuentra el fichero {path}: comprueba que sigue en su sitio")
     if not is_config(path):
@@ -147,9 +148,46 @@ def import_config(path):
                           "exportado desde ProjectBuilder («Compartir → Exportar la configuración elegida»)")
     datos = load_config(path)
     base = (datos.get('nombre') or os.path.splitext(os.path.basename(path))[0]).strip() or 'Configuración'
-    nombre, n = base, 2
-    while os.path.isfile(config_path(nombre)):
-        nombre, n = f"{base} ({n})", n + 1
+    return datos, base
+
+
+def _candidatos(base):
+    """Nombres ya guardados de esa configuración: «base», «base (2)», «base (3)»... (los que existen, en orden)."""
+    nombres, n = [base], 2
+    while os.path.isfile(config_path(nombres[-1])):
+        nombres.append(f"{base} ({n})")
+        n += 1
+    return nombres[:-1], nombres[-1]  #(los que existen, el primero libre)
+
+
+def import_conflict(path):
+    """
+    Nombre de la configuración que habría que sustituir al importar path: la que se llama igual pero tiene otro
+    contenido. None si no hay conflicto (no existe, o ya está guardada exactamente igual con ese nombre o con «(2)»...).
+    """
+    datos, base = _leer_importable(path)
+    existentes, _libre = _candidatos(base)
+    if not existentes or any(_contenido(load_config(config_path(n))) == _contenido(datos) for n in existentes):
+        return None
+    return base
+
+
+def import_config(path, replace=False):
+    """
+    Añade a mis configuraciones la de un fichero .json (por ejemplo, de un compañero) y devuelve el nombre con el que
+    queda. Si ya está guardada exactamente igual (con su nombre o como «nombre (2)»...), no se duplica: se usa esa.
+    Si hay otra distinta con el mismo nombre: replace=True la sustituye; si no, se guarda como «nombre (2)», «(3)»...
+    (fila 8 de la prueba manual, caso K06).
+    """
+    datos, base = _leer_importable(path)
+    existentes, libre = _candidatos(base)
+    for nombre in existentes:
+        try:
+            if _contenido(load_config(config_path(nombre))) == _contenido(datos):
+                return nombre
+        except ConfigError:
+            continue
+    nombre = base if (replace or not existentes) else libre
     datos.pop('nombre', None)
     datos.pop('version', None)
     save_config(nombre, datos)
@@ -205,6 +243,7 @@ def normalize(datos):
         'capas': {
             'carpetas': lista_de('capas.carpetas', capas.get('carpetas'), texto),
             'sueltos': lista_de('capas.sueltos', capas.get('sueltos'), texto),
+            'excluidas': lista_de('capas.excluidas', capas.get('excluidas'), texto),  #Quitadas del árbol a mano (1.0.3)
             'marcadas': lista_de('capas.marcadas', capas.get('marcadas'), lambda m: isinstance(m, dict) and texto(m.get('ruta'))
                                  and (m.get('capas') is None or isinstance(m.get('capas'), list))),
         },

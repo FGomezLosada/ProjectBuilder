@@ -14,6 +14,7 @@ import functools
 from functools import partial
 import inspect
 import os
+import re
 import shutil
 import time
 import traceback
@@ -219,6 +220,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         self.iface = iface
         self.setup_messages()  #Lo primero: así se ven también los avisos que surjan al abrir el panel
         self.task = None  #Tarea de exportación en curso (se guarda para que Python no la elimine antes de tiempo)
+        self.excluded = set()  #Subcarpetas y ficheros quitados del árbol a mano (rutas normalizadas): no se vuelven a mostrar
+        self.expansion = None  #Carpetas desplegadas antes de empezar a buscar (para dejarlas igual al borrar la búsqueda)
 
         # Iconos de los botones (nativos de QGIS)
         self.addFolderButton.setIcon(QgsApplication.getThemeIcon('/symbologyAdd.svg'))
@@ -242,10 +245,24 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         self.removeFolderButton.clicked.connect(self.remove_current_folder)
         self.filterBox.textChanged.connect(self.apply_filter)  #Se filtra mientras se escribe
         self.selectFolderProject.clicked.connect(self.select_project_folder)
-        self.resetButton.clicked.connect(self.reset_form)
+        self.resetButton.clicked.connect(self.clear_panel)
+        self.resetButton.setToolTip("Vacía el panel: quita las carpetas y bases de datos añadidas y desmarca todo.\n"
+                                    "Se quedan el bloque «Proyecto abierto en QGIS» (refleja lo que tienes abierto en QGIS)\n"
+                                    "y tu lista de plantillas de composición, desmarcadas. El SRC elegido también se mantiene.")
+        self.removeFolderButton.setToolTip("Haz clic en una carpeta, un fichero o una base de datos del árbol y pulsa aquí "
+                                           "para quitarlo del árbol (no se borra nada del disco).\nEn «Proyecto abierto en "
+                                           "QGIS», desmarca la capa.")
         self.statsButton.clicked.connect(self.show_layers_report)
         self.statsButton.setIcon(QgsApplication.getThemeIcon('/mAlgorithmBasicStatistics.svg'))
         self.createProject.clicked.connect(lambda: self.create_project())  #lambda: la señal clicked envía un True/False que no queremos recibir
+        # Botón «Cancelar», a la vista solo mientras se crea el proyecto (fila 5 de la prueba manual, caso C09)
+        self.cancelButton = QPushButton("Cancelar", self.dockWidgetContents)
+        self.cancelButton.setIcon(QgsApplication.getThemeIcon('/mTaskCancel.svg'))
+        self.cancelButton.setToolTip("Detiene la creación del proyecto. No se guarda nada; lo que ya se haya copiado se "
+                                     "sustituirá la próxima vez que lo crees")
+        self.cancelButton.clicked.connect(self.cancel_project)
+        self.cancelButton.hide()
+        self.bottomButtonsLayout.addWidget(self.cancelButton)
         self.treeWidget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)  #Las capas se eligen con las casillas, no seleccionando filas
         self.treeWidget.clear()
         self.newConnectionButton.setIcon(QgsApplication.getThemeIcon('/symbologyAdd.svg'))
@@ -908,12 +925,14 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         if os.path.isfile(configs.config_path(nombre)) and nombre != actual \
                 and not self.confirm(f"Ya hay una configuración llamada «{nombre}». ¿Sustituirla?"):
             return
+        existia = os.path.isfile(configs.config_path(nombre))
         try:
             configs.save_config(nombre, self.config_to_dict())
         except configs.ConfigError as e:
             return self.warn(str(e))
         self.refresh_configs(select=nombre)
-        self.notify(f"Configuración «{nombre}» guardada", Qgis.MessageLevel.Success, 5)
+        #Guardar sobre la que está cargada la actualiza sin preguntar, como cualquier «Guardar» (caso K15)
+        self.notify(f"Configuración «{nombre}» {'actualizada' if existia else 'guardada'}", Qgis.MessageLevel.Success, 5)
 
     def ask_config_file(self, guardar, propuesta=''):
         """Pide un fichero .json para importar o exportar (método aparte para poder probarlo sin ventanas)."""
@@ -934,7 +953,11 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             return None
         self._remember_dir('last_config_dir', os.path.dirname(ruta))
         try:
-            nombre = configs.import_config(ruta)
+            conflicto = configs.import_conflict(ruta)
+            sustituir = bool(conflicto) and self.confirm(
+                f"Ya tienes una configuración «{conflicto}» distinta de la que importas. ¿Sustituirla?\n\n"
+                f"Si respondes «No», la importada se guarda como «{conflicto} (2)» y no se pierde ninguna.")
+            nombre = configs.import_config(ruta, replace=sustituir)
         except configs.ConfigError as e:
             return self.warn(str(e))
         self.refresh_configs(select=nombre)
@@ -1057,7 +1080,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         crs = self.selectProjection.crs()
         return {
             'capas': {'carpetas': [r.data(0, PATH_ROLE) for r in self._roots(FOLDER) if not r.data(0, PARTIAL_ROLE)],
-                      'sueltos': self.dropped_paths(), 'marcadas': self._checked_items()},
+                      'sueltos': self.dropped_paths(), 'marcadas': self._checked_items(),
+                      'excluidas': sorted(self.excluded)},
             'formato': self.outputFormat.currentData(),
             'reproyectar': self.reprojectCheck.isChecked(),
             'src': crs.authid() or crs.toWkt(),
@@ -1099,11 +1123,12 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         datos, avisos = configs.normalize(datos if isinstance(datos, dict) else {})
         self.reset_form()
         capas = datos['capas']
+        self.excluded = {os.path.normcase(os.path.normpath(e)) for e in capas.get('excluidas', [])}  #Antes de recorrer las carpetas
         for carpeta in capas.get('carpetas', []):
             if os.path.isdir(carpeta):
                 self.add_source_folder(carpeta)
             else:
-                avisos.append(f"Ya no existe la carpeta {carpeta}: si se ha movido, añádela de nuevo con +")
+                avisos.append(f"Ya no existe la carpeta {carpeta}: si se ha movido, añádela de nuevo con «Añadir carpeta…»")
         for suelto in capas.get('sueltos', []):  #Lo que se añadió arrastrándolo
             if not os.path.exists(suelto):
                 avisos.append(f"Ya no existe {suelto}: si se ha movido, vuelve a arrastrarlo al panel")
@@ -1376,10 +1401,31 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         if sip.isdeleted(self) or not hasattr(self, 'messageBar'):
             return None
         primera, _, resto = message.strip().partition('\n')
+        # Etiqueta con ajuste de línea (no el texto de una línea de QgsMessageBar, que en un panel estrecho se corta con
+        # una barra de desplazamiento: fila 1 de la prueba manual, caso P12). Los detalles, debajo con «Más».
+        contenido = QtWidgets.QWidget(self.messageBar)
+        caja = QVBoxLayout(contenido)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(2)
+        for texto, oculto in ((primera, False), (resto.strip(), True)):
+            if not texto:
+                continue
+            etiqueta = QtWidgets.QLabel(texto, contenido)
+            etiqueta.setWordWrap(True)
+            etiqueta.setTextFormat(Qt.TextFormat.PlainText)
+            etiqueta.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)  #Se puede copiar
+            etiqueta.setVisible(not oculto)
+            caja.addWidget(etiqueta)
         if resto.strip():
-            self.messageBar.pushMessage('', primera, resto.strip(), level, duration)
-        else:
-            self.messageBar.pushMessage('', primera, level, duration)
+            detalles = caja.itemAt(1).widget()
+            boton = QPushButton("Más", contenido)
+            boton.setFlat(True)
+            boton.setToolTip("Ver el resto del aviso")
+            boton.clicked.connect(lambda *a, d=detalles, b=boton: (d.setVisible(not d.isVisible()),
+                                                                   b.setText("Menos" if d.isVisible() else "Más")))
+            caja.addWidget(boton, 0, Qt.AlignmentFlag.AlignLeft)
+        mensaje = self.messageBar.createMessage(contenido)
+        self.messageBar.pushWidget(mensaje, level, duration)
         return None
 
     def warn(self, message):
@@ -1387,9 +1433,23 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         return self.notify(message, Qgis.MessageLevel.Warning, 0 if '\n' in message.strip() else 15)
 
     @protegido('vaciar el panel')
+    def clear_panel(self, *args):
+        """Botón «Limpiar»: vacía el panel y explica lo que se queda (fila 6 de la prueba manual, caso K14)."""
+        self.reset_form()
+        quedan = []
+        if self._project_leaves():
+            quedan.append("el bloque «Proyecto abierto en QGIS», que refleja lo que tienes abierto en QGIS")
+        if self._layout_items():
+            quedan.append("tu lista de plantillas")
+        if quedan:
+            self.notify("Panel vacío. Se quedan, sin nada marcado, " + " y ".join(quedan), Qgis.MessageLevel.Info, 8)
+
+    @protegido('vaciar el panel')
     def reset_form(self):
         """Vacía el formulario: carpetas, capas marcadas, nombre, destino, WMS y formato. Se mantiene el SRC."""
         self.treeWidget.clear()
+        self.excluded = set()  #Lo quitado del árbol a mano (subcarpetas, ficheros) vuelve a verse
+        self.expansion = None
         self.load_project_layers()  #El bloque del proyecto abierto vuelve a aparecer, sin nada marcado
         self.filterBox.clear()
         self.nameProject.clear()
@@ -1455,7 +1515,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         """
         if not os.path.isdir(folder):
             return self.warn(f"La carpeta {folder} no existe (¿se ha movido, renombrado o es una unidad desconectada?): "
-                             "elígela de nuevo con el botón +")
+                             "elígela de nuevo con «Añadir carpeta…»")
         ya_estaba = next((r for r in self._roots(FOLDER) if dentro_de(folder, r.data(0, PATH_ROLE))
                           and not r.data(0, PARTIAL_ROLE)), None)
         item = self.add_path(folder)
@@ -1484,7 +1544,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         """Si la carpeta era enorme y el recorrido se cortó, se explica qué hacer."""
         if scanner_module.truncated:
             self.warn(f"La carpeta «{folder}» es muy grande: solo se muestra una parte de su contenido. Añade mejor la "
-                      "carpeta concreta donde están las capas del proyecto (y quita esta con el botón −)")
+                      "carpeta concreta donde están las capas del proyecto (y quita esta con «Quitar»)")
 
     @staticmethod
     def _key(item):
@@ -1570,6 +1630,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         - Si ya está en el árbol, simplemente se muestra. check=True lo deja marcado (layer: solo esa capa interna).
         """
         path = os.path.normpath(path)
+        if os.path.normcase(path) in self.excluded:  #Se vuelve a añadir algo que se había quitado: se ve otra vez, con su contenido
+            self.excluded = {e for e in self.excluded if not dentro_de(e, path)}
         es_carpeta = os.path.isdir(path)
         raices = self._roots(FOLDER)
         raiz = next((r for r in raices if dentro_de(path, r.data(0, PATH_ROLE))), None)
@@ -1710,9 +1772,45 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             rutas = [(url.toLocalFile(), None) for url in mime.urls() if url.isLocalFile()]
         return rutas or None
 
+    @staticmethod
+    def project_layer_ids(mime):
+        """Identificadores de las capas arrastradas desde el panel Capas de QGIS ([] si no viene de ahí)."""
+        if mime is None or not mime.hasFormat(LAYER_TREE_MIME):
+            return []
+        datos = bytes(mime.data(LAYER_TREE_MIME)).decode('utf-8', 'replace')
+        return re.findall(r'<layer-tree-layer\b[^>]*?\sid="([^"]+)"', datos)
+
+    @protegido('marcar las capas arrastradas')
+    def mark_project_layers(self, ids):
+        """
+        Capas arrastradas desde el panel Capas: ya están en «Proyecto abierto en QGIS», así que se marcan ahí y se dice
+        (antes no pasaba nada y no se entendía: fila 1 de la prueba manual, caso A19).
+        """
+        self.load_project_layers()
+        hojas = {it.data(0, LAYER_ROLE): it for it in self._project_leaves()}
+        marcadas = [hojas[i] for i in dict.fromkeys(ids) if i in hojas]
+        if not marcadas:
+            return self.warn("Esas capas no están en el proyecto abierto en QGIS: arrastra carpetas o ficheros desde el "
+                             "Explorador o el Navegador de QGIS")
+        for it in marcadas:
+            it.setCheckState(0, Qt.CheckState.Checked)
+            padre = it.parent()
+            while padre is not None:
+                padre.setExpanded(True)
+                padre = padre.parent()
+        self.treeWidget.scrollToItem(marcadas[0])
+        nombres = ", ".join(f"«{it.text(0)}»" for it in marcadas[:4]) + (" …" if len(marcadas) > 4 else "")
+        if len(marcadas) == 1:
+            texto = f"{nombres} ya estaba en «Proyecto abierto en QGIS»: la he marcado para el proyecto nuevo"
+        else:
+            texto = f"{nombres} ya estaban en «Proyecto abierto en QGIS»: las he marcado para el proyecto nuevo"
+        self.notify(texto, Qgis.MessageLevel.Info, 6)
+        return None
+
     def _accept_drag(self, event):
         acciones = event.possibleActions()
-        if self.task is None and self.drop_paths(event.mimeData()) and (acciones & Qt.DropAction.CopyAction) == Qt.DropAction.CopyAction:
+        admitido = self.drop_paths(event.mimeData()) or self.project_layer_ids(event.mimeData())
+        if self.task is None and admitido and (acciones & Qt.DropAction.CopyAction) == Qt.DropAction.CopyAction:
             event.setDropAction(Qt.DropAction.CopyAction)  #Siempre copiar: el origen nunca debe borrar nada
             event.accept()
             return True
@@ -1731,6 +1829,11 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
 
     def dropEvent(self, event):
         self.treeWidget.setStyleSheet("")
+        ids = self.project_layer_ids(event.mimeData())
+        if ids and self.task is None:  #Capas del panel Capas de QGIS: se marcan en «Proyecto abierto en QGIS»
+            event.setDropAction(Qt.DropAction.CopyAction)  #Copiar: así el panel Capas nunca las quita del proyecto
+            event.accept()
+            return QTimer.singleShot(0, partial(self.mark_project_layers, ids))
         rutas = self.drop_paths(event.mimeData())
         if not rutas:
             return event.ignore()
@@ -1849,12 +1952,45 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             return self.warn(f"La carpeta {ruta} ya no existe (¿se ha movido o borrado?): comprueba que la unidad está conectada")
         QDesktopServices.openUrl(QUrl.fromLocalFile(ruta))
 
-    @protegido('quitar la carpeta')
+    @protegido('quitar del árbol')
     def remove_root_of(self, item, *args):
-        if sip.isdeleted(item):
+        """Clic derecho → «Quitar … del árbol» (la carpeta añadida, una subcarpeta o un fichero)."""
+        self.remove_item(item)
+
+    @staticmethod
+    def _removable(item):
+        """Lo que se quita al elegir item: la capa interna de un fichero quita el fichero; una tabla, su conexión."""
+        while item.parent() is not None and (item.data(0, KIND_ROLE) not in FILE_KINDS or item.data(0, LAYER_ROLE) is not None):
+            item = item.parent()
+        return item
+
+    @protegido('quitar del árbol')
+    def remove_item(self, item):
+        """
+        Quita del árbol una carpeta añadida, una subcarpeta o un fichero (nunca borra nada del disco). Las subcarpetas y
+        ficheros quitados se recuerdan (también en la configuración) para que no vuelvan a salir al recorrer la carpeta.
+        """
+        if item is None or sip.isdeleted(item):
             return
-        self.treeWidget.setCurrentItem(item)
-        self.remove_current_folder()
+        item = self._removable(item)
+        if item.parent() is None:
+            self.treeWidget.takeTopLevelItem(self.treeWidget.indexOfTopLevelItem(item))
+        else:
+            self.excluded.add(os.path.normcase(os.path.normpath(item.data(0, PATH_ROLE))))
+            item.parent().removeChild(item)
+        self.update_summary()
+
+    def _uncheck_project_item(self, item):
+        """«Quitar» en el bloque del proyecto abierto: la capa o el grupo se desmarca (sigue abierto en QGIS)."""
+        if item.data(0, KIND_ROLE) == PROJECT_ROOT:
+            return self.warn("Este bloque es tu proyecto abierto en QGIS: no se quita, desmarca lo que no quieras")
+        item.setCheckState(0, Qt.CheckState.Unchecked)
+        if item.data(0, KIND_ROLE) == PROJECT_LAYER:
+            texto = f"«{item.text(0)}» desmarcada: no irá al proyecto nuevo (sigue abierta en QGIS)"
+        else:
+            texto = f"Grupo «{item.text(0)}» desmarcado: sus capas no irán al proyecto nuevo (siguen abiertas en QGIS)"
+        self.notify(texto, Qgis.MessageLevel.Info, 6)
+        return None
 
     def tree_menu(self, item):
         """Menú del clic derecho en el árbol de capas (método aparte para las pruebas)."""
@@ -1875,8 +2011,15 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         if raiz.data(0, KIND_ROLE) in (FOLDER, DB_ROOT):
             if not menu.isEmpty():
                 menu.addSeparator()
+            quitar = self._removable(item)
+            if quitar is not raiz:  #Una subcarpeta o un fichero: se puede quitar solo eso (fila 3 de la prueba manual)
+                menu.addAction(QgsApplication.getThemeIcon('/symbologyRemove.svg'), f"Quitar «{quitar.text(0)}» del árbol",
+                               partial(self.remove_root_of, quitar))
             menu.addAction(QgsApplication.getThemeIcon('/symbologyRemove.svg'), f"Quitar «{raiz.text(0)}» del árbol",
                            partial(self.remove_root_of, raiz))
+        elif raiz.data(0, KIND_ROLE) == PROJECT_ROOT and item is not raiz and item.checkState(0) != Qt.CheckState.Unchecked:
+            menu.addAction(QgsApplication.getThemeIcon('/symbologyRemove.svg'), f"Desmarcar «{item.text(0)}»",
+                           partial(self._uncheck_project_item, item))
         return menu
 
     @protegido('mostrar el menú')
@@ -1886,18 +2029,21 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             menu.exec(self.treeWidget.viewport().mapToGlobal(posicion))
         menu.deleteLater()
 
-    @protegido('quitar la carpeta')
+    @protegido('quitar del árbol')
     def remove_current_folder(self):
-        """Quita del árbol la carpeta de capas a la que pertenece el elemento en el que se ha hecho clic."""
+        """
+        Botón «Quitar»: quita del árbol lo que se ha elegido (carpeta, subcarpeta, fichero o base de datos). En el bloque
+        «Proyecto abierto en QGIS» no se quita nada: la capa o el grupo elegido se desmarca (fila 1 de la prueba manual).
+        """
         item = self.treeWidget.currentItem()
         if item is None:
-            return self.warn("Haz clic en la carpeta que quieres quitar (o en cualquier capa suya)")
-        while item.parent() is not None:  #Se sube hasta la raíz (la carpeta añadida)
-            item = item.parent()
-        if item.data(0, KIND_ROLE) == PROJECT_ROOT:
-            return self.warn("El bloque «Proyecto abierto en QGIS» no se puede quitar: desmarca las capas que no quieras")
-        self.treeWidget.takeTopLevelItem(self.treeWidget.indexOfTopLevelItem(item))
-        self.update_summary()
+            return self.warn("Haz clic en la carpeta, el fichero o la base de datos que quieres quitar y pulsa «Quitar»")
+        raiz = item
+        while raiz.parent() is not None:
+            raiz = raiz.parent()
+        if raiz.data(0, KIND_ROLE) == PROJECT_ROOT:
+            return self._uncheck_project_item(item)
+        return self.remove_item(item)
 
     def load_tree(self, folder):
         """Deja el árbol solo con la carpeta indicada (se mantiene por compatibilidad con las pruebas)."""
@@ -1922,6 +2068,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
 
     def _add_tree_items(self, parent, entries):
         for entry in entries:
+            if self.excluded and entry.layer is None and os.path.normcase(os.path.normpath(entry.path)) in self.excluded:
+                continue  #Quitado del árbol a mano: no vuelve a salir (caso A21)
             item = QTreeWidgetItem(parent, [entry.name])
             self._setup_item(item, entry.path, entry.kind, entry.layer, entry.geometry)
             self._add_tree_items(item, entry.children)  #Recursivo: añade el contenido de las subcarpetas
@@ -2007,6 +2155,8 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
     def apply_filter(self, texto):
         """Muestra solo los elementos cuyo nombre contiene el texto (y las carpetas que los contienen)."""
         texto = normalizar(texto.strip())
+        if texto and self.expansion is None:  #Empieza una búsqueda: se recuerda qué estaba desplegado (caso A20)
+            self.expansion = [(it, it.isExpanded()) for it in _items_de(self.treeWidget.invisibleRootItem()) if it.childCount()]
 
         def filtrar(item, padre_coincide):
             coincide = padre_coincide or texto in normalizar(item.text(0))  #Si una carpeta coincide, se ve todo su contenido
@@ -2021,6 +2171,11 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             raiz = self.treeWidget.topLevelItem(i)
             for j in range(raiz.childCount()):  #Las carpetas añadidas (raíces) siempre se ven
                 filtrar(raiz.child(j), not texto)
+        if not texto and self.expansion is not None:  #Búsqueda borrada: cada carpeta vuelve a estar como antes
+            for it, desplegada in self.expansion:
+                if not sip.isdeleted(it):
+                    it.setExpanded(desplegada)
+            self.expansion = None
 
     # ------------------------------------------------------------------ Servicios web
 
@@ -2109,7 +2264,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
                 for servicio in del_tipo:
                     self._add_service_node(grupo, servicio)
         if not lista:
-            self._node(conexiones, "No hay conexiones: usa el botón + para crear una", 'aviso').setDisabled(True)
+            self._node(conexiones, "No hay conexiones: crea una con el botón verde de «Nueva conexión» de esta sección", 'aviso').setDisabled(True)
 
         if self.config_services:  #Capas de una configuración guardada que no se ven en los bloques de arriba
             de_config = self._root("Servicios de la configuración")
@@ -2364,7 +2519,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         if faltan:
             lista = "\n- ".join(faltan[:15]) + ("\n- …" if len(faltan) > 15 else "")
             return ("Algunas capas marcadas ya no están en su sitio (¿se han movido, renombrado o borrado?): desmárcalas o "
-                    f"vuelve a añadir su carpeta con +.\n- {lista}")
+                    f"vuelve a añadir su carpeta con «Añadir carpeta…».\n- {lista}")
         # Evitar sobrescribir los datos de origen: el proyecto no puede estar en ninguna carpeta de capas ni dentro de ella
         for _, capa in self.selected_project_layers():  #Tampoco puede sobrescribir los ficheros de las capas del proyecto abierto
             fichero = open_project.file_path(capa)
@@ -2550,7 +2705,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         background=False ejecuta todo seguido (lo usa tests/smoke_test.py).
         """
         if self.task is not None:  #Lo primero: con un proyecto en marcha no se valida ni se borra ningún aviso
-            return self.warn("Ya se está creando un proyecto: espera a que termine (o cancélalo abajo a la derecha)")
+            return self.warn("Ya se está creando un proyecto: espera a que termine o pulsa «Cancelar»")
         if hasattr(self, 'messageBar'):
             self.messageBar.clearWidgets()  #Los avisos de antes ya no valen
         error = self.validate()
@@ -2603,6 +2758,15 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
     def task_terminated(self, *args):
         self.finish_project(False)
 
+    @protegido('cancelar la creación del proyecto')
+    def cancel_project(self, *args):
+        """Botón «Cancelar»: detiene la exportación en curso (el aviso de cancelado lo da finish_project)."""
+        if self.task is None:
+            return
+        self.cancelButton.setEnabled(False)  #Se pulsa una vez: la tarea termina en cuanto acaba la capa que está copiando
+        self.cancelButton.setText("Cancelando…")
+        self.task.cancel()
+
     def set_busy(self, ocupado):
         """Mientras se exporta, el formulario no se puede tocar (lo que se está creando no debe cambiar)."""
         if sip.isdeleted(self):
@@ -2610,6 +2774,9 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         for widget in (self.createProject, self.resetButton, self.statsButton, self.scrollArea, self.configCombo,
                        self.saveConfigButton, self.deleteConfigButton, self.shareConfigButton):
             widget.setEnabled(not ocupado)
+        self.cancelButton.setText("Cancelar")
+        self.cancelButton.setEnabled(ocupado)
+        self.cancelButton.setVisible(ocupado)
         if not ocupado:
             self.deleteConfigButton.setEnabled(self.configCombo.count() > 1)
 
@@ -2816,8 +2983,7 @@ class ProjectBuilderDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
                 fila = stats.layer_stats(capa, tuple(grupos), None, elipsoide)
                 fichero, _, tabla = capa.source().partition('|')
                 if tabla and fichero.lower().endswith('.gpkg'):  #Tabla de un GeoPackage con varias: su tamaño sería el de todo el fichero
-                    fila['tamano'] = None
-                    fila['detalle'] = (fila['detalle'] + ' · ' if fila['detalle'] else '') + f"en {os.path.basename(fichero)}"
+                    fila['tamano'] = None  #Sin «en proyecto.gpkg» en «Detalle»: repetía lo mismo en cada fila (caso I08)
                 filas.append(fila)
         return filas
 

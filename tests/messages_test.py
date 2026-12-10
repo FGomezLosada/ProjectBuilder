@@ -86,7 +86,7 @@ avisos_antes = len(barra.items())
 contenido, filas = dw.final_report()
 paso4 = (contenido is not None and len(filas) == 2 and 'zonas_4326' in contenido and 'Tiempo' in contenido
          and 'Tamaño del proyecto' in contenido and 'Problemas' in contenido
-         and all(f['tamano'] is None and 'en avisos.gpkg' in f['detalle'] for f in filas))
+         and all(f['tamano'] is None and '.gpkg' not in f['detalle'] for f in filas))  #Ver «Tamaño del proyecto» (I08)
 item_final.findChildren(QPushButton)[2].click()  #«Informe…»
 paso4b = dialogos == [("ProjectBuilder · Proyecto creado", 2)]
 

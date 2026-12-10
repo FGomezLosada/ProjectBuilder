@@ -283,4 +283,50 @@ def _():
                                                                                                  avisos)
 
 
+@caso('P12', 'Avisos de una línea con el panel estrecho: se leen enteros, sin cortarse ni barra de desplazamiento')
+def _():
+    from qgis.PyQt.QtWidgets import QLabel, QTextBrowser
+    dw = panel()
+    dw.setFloating(True)
+    dw.resize(300, 700)
+    dw.show()
+    comun.procesar_eventos(0.2)
+    texto = ("El bloque «Proyecto abierto en QGIS» refleja lo que tienes abierto en QGIS: desmarca las capas que no "
+             "quieras llevar al proyecto nuevo")
+    dw.messageBar.clearWidgets()
+    dw.warn(texto)
+    comun.procesar_eventos(0.3)
+    cortados, visible = [], False
+    for w in dw.messageBar.findChildren(QTextBrowser):
+        if w.isVisible():
+            visible |= texto in w.toPlainText()
+            if w.verticalScrollBar().maximum() > 0:
+                cortados.append(('con barra de desplazamiento', w.toPlainText()))
+    for w in dw.messageBar.findChildren(QLabel):
+        if w.isVisible() and w.text():
+            visible |= texto in w.text()
+            if not w.wordWrap() and w.sizeHint().width() > dw.messageBar.width():
+                cortados.append(('más ancho que el panel', w.text()))
+            elif w.wordWrap() and w.height() + 1 < w.heightForWidth(w.width()):
+                cortados.append(('cortado por abajo', w.text(), w.height(), w.heightForWidth(w.width())))
+    dw.hide()
+    return visible and not cortados, cortados or 'no se ve el aviso'
+
+
+@caso('P13', 'Ningún aviso nombra botones que ya no existen («+» y «−»): se llaman como se ven («Añadir carpeta…», «Quitar»)')
+def _():
+    import re
+    malos = []
+    for carpeta, _dirs, ficheros in os.walk(comun.PLUGIN):
+        if any(p in carpeta for p in ('.git', 'tests', 'dist', 'docs', '__pycache__')):
+            continue
+        for fichero in ficheros:
+            if fichero.endswith('.py'):
+                with open(os.path.join(carpeta, fichero), encoding='utf-8') as f:
+                    for n, linea in enumerate(f, 1):
+                        if re.search(r'(botón|con) [+−](?!\w)', linea):
+                            malos.append(f"{fichero}:{n}: {linea.strip()}")
+    return not malos, malos
+
+
 comun.terminar('H01 Panel y plugin')

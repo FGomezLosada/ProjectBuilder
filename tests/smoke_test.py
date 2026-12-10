@@ -117,7 +117,7 @@ dw.filterBox.setText("PUNTOS")  # en mayúsculas a propósito: la búsqueda no d
 visibles = [it.text(0) for it in _items(dw.treeWidget.invisibleRootItem()) if not it.isHidden() and it.childCount() == 0]
 dw.filterBox.clear()
 avisos.clear()
-dw.treeWidget.setCurrentItem(dw.treeWidget.topLevelItem(1).child(0))  # una capa de la carpeta raster
+dw.treeWidget.setCurrentItem(dw.treeWidget.topLevelItem(1))  # la carpeta raster (sobre una capa, «Quitar» quita solo esa capa: A10)
 dw.remove_current_folder()
 tras_quitar = [dw.treeWidget.topLevelItem(i).text(0) for i in range(dw.treeWidget.topLevelItemCount())]
 [it for it in _items(dw.treeWidget.topLevelItem(0)) if it.text(0) == 'zonas_4326.shp'][0].setCheckState(0, Qt.CheckState.Checked)

@@ -162,7 +162,7 @@ def _():
     return resultados['ZONAS'] >= 1 and resultados['lugáres'] >= 1 and resultados['no existe nada'] == 0, resultados
 
 
-@caso('A10', 'Quitar carpeta: sin hacer clic antes, y sobre el bloque del proyecto abierto')
+@caso('A10', 'Botón «Quitar»: sin hacer clic antes, sobre una capa (solo se quita ella) y sobre la carpeta añadida')
 def _():
     dw = panel()
     dw.remove_current_folder()
@@ -170,7 +170,10 @@ def _():
     dw.add_source_folder(VECTORIAL)
     dw.treeWidget.setCurrentItem(comun.item(dw, 'zonas_4326.shp'))
     dw.remove_current_folder()
-    return primero and dw.treeWidget.topLevelItemCount() == 0, comun.avisos()
+    solo_ella = comun.item(dw, 'zonas_4326.shp') is None and comun.item(dw, 'lugares_4326.geojson') is not None
+    dw.treeWidget.setCurrentItem(dw.treeWidget.topLevelItem(0))
+    dw.remove_current_folder()
+    return primero and solo_ella and dw.treeWidget.topLevelItemCount() == 0, comun.avisos()
 
 
 @caso('A11', 'Arrastrar al panel cosas raras: rutas que no existen, .dbf suelto, proyecto .qgz, GeoJSON, carpeta')
@@ -248,7 +251,7 @@ def _():
         menu.deleteLater()
     abrir = next(a for a in dw.tree_menu(comun.item(dw, 'zonas_4326.shp')).actions() if a.text() == 'Abrir la carpeta')
     abrir.trigger()
-    quitar = next(a for a in dw.tree_menu(comun.item(dw, 'zonas_4326.shp')).actions() if a.text().startswith('Quitar'))
+    quitar = next(a for a in dw.tree_menu(comun.item(dw, 'zonas_4326.shp')).actions() if a.text() == 'Quitar «vectorial» del árbol')
     quitar.trigger()
     return (dw.treeWidget.topLevelItemCount() == 0 and comun.ABIERTOS
             and all('Ver en el mapa' in v for k, v in menus.items() if k.endswith(('.shp', '.geojson')))), menus
@@ -292,6 +295,75 @@ def _():
         if capas != 1 or malas:
             fallos.append((modo, capas, malas))
     return not fallos, fallos
+
+
+@caso('A19', 'Capas del panel Capas de QGIS: al arrastrarlas se marcan en «Proyecto abierto»; «Quitar» las desmarca y lo dice')
+def _():
+    from qgis.core import QgsLayerTreeModel, QgsProject, QgsVectorLayer
+    capa = QgsVectorLayer(os.path.join(VECTORIAL, 'lugares_4326.geojson'), 'lugares abiertos', 'ogr')
+    QgsProject.instance().addMapLayer(capa)
+    try:
+        dw = panel()
+        comun.dock.ProjectBuilderDockWidget.load_project_layers(dw)
+        modelo = QgsLayerTreeModel(QgsProject.instance().layerTreeRoot())
+        nodo = QgsProject.instance().layerTreeRoot().findLayer(capa.id())
+        mime = modelo.mimeData([modelo.node2index(nodo)])  #Lo mismo que lleva un arrastre real desde el panel Capas
+        dw.mark_project_layers(dw.project_layer_ids(mime))
+        hoja = comun.item(dw, 'lugares abiertos')
+        marcada = hoja is not None and hoja.checkState(0) == Qt.CheckState.Checked and comun.avisado('lugares abiertos', 'marcad')
+        dw.treeWidget.setCurrentItem(hoja)
+        dw.remove_current_folder()
+        desmarcada = hoja.checkState(0) == Qt.CheckState.Unchecked and comun.avisado('lugares abiertos', 'desmarcad')
+        dw.treeWidget.setCurrentItem(dw._project_root())
+        dw.remove_current_folder()
+        corto = len(comun.ultimo_aviso()) <= 90 and 'desmarca' in comun.ultimo_aviso().lower()
+        sigue = dw._project_root() is not None
+    finally:
+        QgsProject.instance().removeMapLayer(capa.id())
+    return marcada and desmarcada and corto and sigue, comun.avisos()
+
+
+@caso('A20', 'Buscar y borrar la búsqueda: las carpetas vuelven a quedar desplegadas o plegadas como estaban')
+def _():
+    dw = panel()
+    dw.add_source_folder(comun.DATA)
+    carpetas = [it for it in comun.todo(dw.treeWidget.invisibleRootItem()) if it.childCount()]
+    for i, it in enumerate(carpetas):
+        it.setExpanded(i % 2 == 0)
+    antes = [it.isExpanded() for it in carpetas]
+    for texto in ('z', 'zonas', 'lugares'):  #Como al escribir letra a letra
+        dw.filterBox.setText(texto)
+        comun.procesar_eventos(0.02)
+    dw.filterBox.clear()  #El botón de borrar del buscador
+    comun.procesar_eventos(0.02)
+    despues = [it.isExpanded() for it in carpetas]
+    distintas = [it.text(0) for it, a, d in zip(carpetas, antes, despues) if a != d]
+    return len(carpetas) > 2 and not distintas, distintas
+
+
+@caso('A21', 'Quitar una subcarpeta o un fichero (clic derecho o botón): solo se quita eso, y la configuración lo recuerda')
+def _():
+    datos = comun.copia_datos('subcarpetas')
+    dw = panel()
+    dw.add_source_folder(datos)
+    menu = dw.tree_menu(comun.item(dw, 'raster'))
+    textos = [a.text() for a in menu.actions() if a.text()]
+    accion = next((a for a in menu.actions() if a.text() == 'Quitar «raster» del árbol'), None)
+    if accion is None:
+        return False, textos
+    accion.trigger()
+    raiz = dw.treeWidget.topLevelItem(0)
+    quitada = comun.item(dw, 'raster') is None and comun.item(dw, 'vectorial') is not None and dw.treeWidget.topLevelItemCount() == 1
+    dw.treeWidget.setCurrentItem(comun.item(dw, 'zonas_4326.shp'))
+    dw.remove_current_folder()
+    fichero = comun.item(dw, 'zonas_4326.shp') is None and comun.item(dw, 'lugares_4326.geojson') is not None
+    dw.apply_config(dw.config_to_dict())  #Guardar y volver a cargar la configuración
+    recordada = (comun.item(dw, 'raster') is None and comun.item(dw, 'zonas_4326.shp') is None
+                 and comun.item(dw, 'lugares_4326.geojson') is not None)
+    dw.add_path(os.path.join(datos, 'raster'))  #Si se vuelve a añadir, aparece otra vez con su contenido
+    vuelve = comun.item(dw, 'raster') is not None and comun.item(dw, 'mdt_4326.tif') is not None
+    del raiz
+    return quitada and fichero and recordada and vuelve, (quitada, fichero, recordada, vuelve, textos)
 
 
 comun.terminar('H02 Árbol de capas')

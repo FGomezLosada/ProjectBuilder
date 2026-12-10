@@ -17,19 +17,19 @@ Cada herramienta del panel tiene su **batería de casos** automática, que se ej
 
 | Herramienta | Batería | Casos | 3.40 | 4.2 |
 |---|---|---|---|---|
-| H01 Panel y plugin | `casos_panel_test.py` | 12 | ✅ | ✅ |
-| H02 Árbol de capas | `casos_arbol_test.py` | 18 | ✅ | ✅ |
+| H01 Panel y plugin | `casos_panel_test.py` | 14 | ✅ | ✅ |
+| H02 Árbol de capas | `casos_arbol_test.py` | 21 | ✅ | ✅ |
 | H03 Proyecto abierto · H04 Bases de datos · H13 Estilos | `casos_origenes_test.py` | 14 | ✅ | ✅ |
 | H05 Servicios web | `casos_servicios_test.py` | 12 | ✅ | ✅ |
 | H06 Zona de trabajo | `casos_zona_test.py` | 13 | ✅ | ✅ |
 | H07 Formato y SRC · H08 Nombre y carpeta | `casos_destino_test.py` | 15 | ✅ | ✅ |
-| H09 Crear · H10 Informes | `casos_crear_test.py`, `casos_fondo_test.py` | 15 | ✅ | ✅ |
+| H09 Crear · H10 Informes | `casos_crear_test.py`, `casos_fondo_test.py` | 17 | ✅ | ✅ |
 | H11 Composiciones | `casos_composiciones_test.py` | 6 | ✅ | ✅ |
-| H12 Configuraciones | `casos_configuraciones_test.py` | 13 | ✅ | ✅ |
+| H12 Configuraciones | `casos_configuraciones_test.py` | 15 | ✅ | ✅ |
 | H14 Formatos y datos de entrada | `casos_formatos_test.py` | 7 | ✅ | ✅ |
 | H15 Mensajes | `auditoria_mensajes_test.py` | 3 | ✅ | ✅ |
 
-Última pasada completa: 26/11/2026, QGIS 3.40.13 y 4.2.2, **TODO CORRECTO** (estas 12 baterías y las 12 pruebas anteriores
+Última pasada completa: 10/12/2026, QGIS 3.40.13 y 4.2.2, **TODO CORRECTO** (estas 12 baterías y las 12 pruebas anteriores
 del uso normal: `smoke_test.py`, `zone_test.py`, `robustez_test.py`...).
 
 ## Cómo se vigilan las reglas 3 y 4 en todos los casos
@@ -78,6 +78,8 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | P09 | Cerrar el panel con temporizadores pendientes | L |
 | P10 | Botón de ayuda: abre el manual | N |
 | P11 | Plugin instalado en un perfil de Windows con tildes y eñes (C:\Users\José Muñoz\...) | L |
+| P12 | Avisos de una línea con el panel estrecho (300 px): se leen enteros, sin cortarse ni barra de desplazamiento | L, M |
+| P13 | Ningún aviso nombra botones que ya no existen («+», «−») | M |
 | R01 | Resumen en vivo: plurales, sin capas, con nombre y carpeta, SRC sin código EPSG | N, L |
 
 ### H02 · Árbol de capas (`casos_arbol_test.py`, además de `tree_test.py`)
@@ -92,7 +94,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | A07 | Carpeta con miles de ficheros que no son capas: se añade en poco tiempo | L |
 | A08 | Carpeta enorme (como añadir C:\ o Documentos): el recorrido se corta a tiempo y se explica qué hacer | A, M |
 | A09 | Buscar: tildes, mayúsculas, sin resultados y caracteres especiales | L |
-| A10 | Quitar carpeta sin hacer clic antes, y sobre el bloque del proyecto abierto | A, M |
+| A10 | Botón «Quitar» sin hacer clic antes, sobre una capa (solo se quita ella) y sobre la carpeta añadida | A, M |
 | A11 | Arrastrar cosas raras: rutas que no existen, .dbf suelto, proyecto .qgz, texto, multicapa con capa inexistente | A, M |
 | A12 | Arrastrar datos sin rutas, una URL web o capas del panel Capas de QGIS: no se aceptan | A |
 | A13 | Información al pasar el ratón por cada tipo de elemento y por una capa borrada después de añadirla | L |
@@ -101,6 +103,9 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | A16 | Capa marcada que se borra del disco antes de crear: se avisa antes de empezar, diciendo cuál y qué hacer | A, M |
 | A17 | Carpeta de capas renombrada después de añadirla: se avisa antes de empezar | A, M |
 | A18 | Multicapa con solo algunas capas internas marcadas, en los tres formatos | L |
+| A19 | Capas arrastradas desde el panel Capas de QGIS: se marcan en «Proyecto abierto» y se dice; «Quitar» las desmarca; sobre el bloque, aviso corto | N, M |
+| A20 | Buscar y borrar la búsqueda: cada carpeta queda desplegada o plegada como estaba | N |
+| A21 | Quitar una subcarpeta o un fichero (clic derecho o botón): solo eso; la configuración lo recuerda y se puede volver a añadir | N |
 
 ### H03 · Proyecto abierto en QGIS · H04 · Bases de datos · H13 · Estilos e iconos (`casos_origenes_test.py`, además de `open_project_test.py`, `db_test.py`, `icons_test.py`)
 | ID | Caso | Tipo |
@@ -183,13 +188,15 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | C06 | Cancelar la creación | N, M |
 | C07 | Copiar la carpeta del proyecto creado a otro sitio (pendrive, otro ordenador): capas, iconos y logos se ven | N |
 | C08 | Nombre y carpeta con tildes, eñes, espacios, apóstrofo y paréntesis (válidos) | L |
+| C09 | Botón «Cancelar» a la vista mientras se crea: cancela, se explica y todo vuelve a estar disponible | N, M |
 | I01 | «Abrir proyecto», «Abrir carpeta» e «Informe…» con el proyecto ya borrado | A, M |
 | I02 | Nombres con <, >, & y comillas en el informe (HTML) | L |
 | I03 | Guardar el informe en una carpeta que no existe, sin permiso, con extensión desconocida, cancelar | A, M |
 | I04 | «Copiar» deja la tabla para Excel y para Word | N |
 | I05 | Informe de capas sin nada marcado y con una capa que ya no existe | A, M |
 | I06 | Problemas y capas sin datos aparecen en el informe final | N |
-| I07 | Nombres de capa, grupo y SRC del informe, y el tiempo del aviso final, no se parten por la mitad | L |
+| I07 | Nombres de capa del informe y el tiempo del aviso final no se parten por la mitad | L |
+| I08 | Informe en PDF: cabecera de la tabla repetida en cada página, anchos fijos (más para Capa y Detalle) y «Detalle» sin «en proyecto.gpkg» | N |
 
 ### H11 · Composiciones (`casos_composiciones_test.py`, además de `layout_test.py`)
 | ID | Caso | Tipo |
@@ -209,7 +216,7 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | K03 | Cargar configuraciones editadas a mano con datos de tipos equivocados | A, M |
 | K04 | Cargar una configuración cuyas carpetas ya no existen | A, M |
 | K05 | Importar ficheros que no son configuraciones (no JSON, GeoJSON, vacío, binario, inexistente) | A, M |
-| K06 | Importar la misma configuración dos veces | L |
+| K06 | Importar la misma configuración dos veces (no se duplica) y otra distinta con el mismo nombre (pregunta; «No» la guarda como «(2)») | L |
 | K07 | Exportar sin elegir y a una carpeta sin permiso | A, M |
 | K08 | Borrar sin elegir y una cuyo fichero ya no está | A, M |
 | K09 | Carpeta de configuraciones con ficheros estropeados | A |
@@ -217,6 +224,8 @@ absurdos y los mensajes. Entre paréntesis, el fichero de la batería.
 | K11 | Guardar, cargar y volver a guardar no cambia nada | N |
 | K12 | Perfil de QGIS de solo lectura | A, M |
 | K13 | Arrastrar al panel una configuración .json (válida y estropeada) y plantillas .qpt (válida y dañada) | A, M |
+| K14 | «Limpiar» explica lo que se queda (proyecto abierto en QGIS y plantillas); cargar una configuración no lo dice | M |
+| K15 | Guardar otra vez la configuración cargada: se actualiza sin preguntar y el aviso dice «actualizada» | N, M |
 
 ### H14 · Formatos y datos de entrada (`casos_formatos_test.py`)
 | ID | Caso | Tipo |
@@ -293,4 +302,15 @@ Cada fallo se convirtió primero en un caso (que falló con el código de entonc
 | (pruebas) | Las pruebas modificaban `tests/data/vectorial/multicapa.gpkg` (QGIS abre los GeoPackage en modo escritura) | `run_tests.py` deja `tests/data` como estaba después de cada batería |
 | I02, O03 | En un solo GeoPackage, las capas del proyecto abierto perdían su nombre («Plano 1:5000» → «Plano 1_5000») | Conservan su nombre; solo la tabla lleva el nombre «seguro» |
 | C06 | El aviso de cancelar no decía qué hacer | Explica que no se ha guardado y cómo volver a empezar |
+| A19 | Prueba manual (10/12/2026, fila 1): arrastrar una capa desde el panel Capas no hacía nada visible, «Quitar» se negaba en el bloque del proyecto abierto y su aviso se cortaba | Se marca en «Proyecto abierto» y se dice; «Quitar» desmarca; aviso corto |
+| P12 | Prueba manual (fila 1): los avisos de una línea se cortaban con el panel estrecho (barra de desplazamiento) | Los avisos ajustan el texto en varias líneas; los detalles, con «Más» |
+| A20 | Prueba manual (fila 2): al borrar la búsqueda quedaban desplegadas todas las carpetas | Cada carpeta vuelve a estar como antes de buscar |
+| A21 | Prueba manual (fila 3): solo se podía quitar la carpeta añadida, no una subcarpeta | Se quita lo elegido; la configuración lo recuerda |
+| I08 | Prueba manual (fila 4): en el PDF la columna «Detalle» salía como una tira estrecha, la cabecera no se repetía en cada página y «Detalle» repetía «en proyecto.gpkg» | Anchos fijos por columna, cabecera repetida, «Detalle» sin datos repetidos y estilo como los informes de Catastral GML Tools |
+| C09 | Prueba manual (fila 5): no se sabía cómo cancelar (solo desde la barra de tareas de QGIS) | Botón «Cancelar» junto a «Crear proyecto» mientras se crea |
+| K14 | Prueba manual (fila 6): tras «Limpiar» no se entendía por qué seguían el bloque del proyecto abierto y las plantillas | Aviso y ayuda del botón que lo explican |
+| K15 | Prueba manual (fila 7): guardar la configuración cargada no preguntaba y parecía un fallo | Correcto así (como cualquier «Guardar»); el aviso dice «actualizada» |
+| K06 | Prueba manual (fila 8): importar la misma configuración creaba «(2)», «(3)»... cada vez | Si ya está igual, no se duplica; si es distinta, pregunta antes de sustituirla |
+| P13 | Prueba manual (fila 9, G4): un aviso decía «añádela de nuevo con +», botón que ya no existe | Se nombran los botones como se ven |
+| (I6) | Prueba manual (fila 10): un proyecto guardado en QGIS 4.2 se abre en 3.40 sin SRC y sin sus servicios web | No es del plugin: QGIS 4 guarda así cualquier proyecto (comprobado con un proyecto hecho sin el plugin). Se explica en el manual (preguntas frecuentes). Al revés (3.40 → 4.2) se abre bien |
 | (pruebas) | Las pruebas de QGIS 4.2 se quedaban paradas al arrancar por miles de claves de registro que dejan otras baterías | Las pruebas arrancan QGIS con una organización propia |

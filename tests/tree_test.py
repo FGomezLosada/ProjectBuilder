@@ -205,7 +205,7 @@ en_4326 = info.map_extent([puntos], QgsCoordinateReferenceSystem('EPSG:4326'))
 paso12b = en_4326 is not None and -10 < en_4326.xMinimum() < 5 and 35 < en_4326.yMinimum() < 45
 acciones = [a.text() for a in b.tree_menu(_item(b, 'zonas_4326.shp')).actions() if not a.isSeparator()] if _item(b, 'zonas_4326.shp') else []
 acciones_vacio = [a.text() for a in b.tree_menu(None).actions()]
-paso12c = (acciones == ['Ver en el mapa', 'Abrir la carpeta', 'Quitar «escritorio» del árbol']
+paso12c = (acciones == ['Ver en el mapa', 'Abrir la carpeta', 'Quitar «zonas_4326.shp» del árbol', 'Quitar «escritorio» del árbol']
            and acciones_vacio == ['Añadir carpeta…'])
 
 # 13. Tamaños legibles

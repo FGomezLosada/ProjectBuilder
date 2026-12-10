@@ -66,14 +66,14 @@ El nombre y la carpeta del proyecto no se guardan, porque cambian cada vez.
 | Botón | Qué hace |
 |---|---|
 | Desplegable | Elige una configuración y el panel se rellena solo. Si algo ya no existe (una carpeta que se ha movido, una tabla borrada…), avisa de qué falta y carga el resto. |
-| 💾 Guardar | Guarda el panel tal como está. Pide un nombre; si ya existe, pregunta antes de sustituirla. |
+| 💾 Guardar | Guarda el panel tal como está. Pide un nombre. Si es la configuración que tienes cargada, la **actualiza** sin preguntar (como cualquier «Guardar»); si escribes el nombre de **otra** que ya existe, pregunta antes de sustituirla. |
 | 🗑 Borrar | Borra la configuración elegida (pregunta antes). |
 | **Compartir** | Abre el menú de la imagen de abajo. |
 | **?** | Abre este manual. |
 
 ![Menú Compartir](manual/menu_compartir.png)
 
-- **Importar configuración…:** elige un fichero `.json` (de un compañero, de otro ordenador…). Se añade a tus configuraciones y se carga en el panel. Si ya tienes una con el mismo nombre, se guarda como «Nombre (2)», sin pisar la tuya.
+- **Importar configuración…:** elige un fichero `.json` (de un compañero, de otro ordenador…). Se añade a tus configuraciones y se carga en el panel. Si ya la tenías exactamente igual, no se duplica: se elige la tuya. Si tienes una con el mismo nombre pero distinta, pregunta si sustituirla; si dices que no, la importada se guarda como «Nombre (2)» y no se pierde ninguna.
 - **Exportar la configuración elegida…:** guarda una copia `.json` donde quieras, para enviarla por correo o dejarla en una carpeta compartida.
 - **Abrir la carpeta de configuraciones:** abre la carpeta donde están todas.
 - **Arrastrar:** también puedes **arrastrar un `.json` de configuración al panel** para importarlo.
@@ -119,11 +119,13 @@ Puedes **arrastrar** carpetas o ficheros al panel desde el Explorador de Windows
 - **Configuraciones `.json`:** se importan (apartado 3).
 - **Lo que no es una capa:** se avisa.
 - **Si sueltas una carpeta que contiene otra que ya estaba en el árbol:** se integran, sin perder lo marcado.
+- **Capas desde el panel Capas de QGIS:** ya están en el bloque «Proyecto abierto en QGIS», así que el plugin las marca ahí y te lo dice.
 
 ### 4.3 Elegir capas
 - Marca la casilla ☑ de cada capa. Marcar una carpeta marca todo su contenido; si solo hay una parte marcada, su casilla queda a medias.
-- La caja **Buscar capas o carpetas** filtra el árbol mientras escribes, sin distinguir mayúsculas ni tildes.
-- **Quitar** (o clic derecho → *Quitar … del árbol*) quita la carpeta o base de datos en la que has hecho clic. No borra nada del disco.
+- La caja **Buscar capas o carpetas** filtra el árbol mientras escribes, sin distinguir mayúsculas ni tildes. Al borrar la búsqueda, cada carpeta vuelve a quedar desplegada o plegada como estaba.
+- **Quitar** (o clic derecho → *Quitar … del árbol*) quita del árbol lo que has elegido: la carpeta añadida, una subcarpeta o un fichero. No borra nada del disco. Lo que quitas de dentro de una carpeta se recuerda, también al guardar la configuración; si lo vuelves a añadir, aparece de nuevo.
+- En el bloque **Proyecto abierto en QGIS** no se quita nada, porque refleja lo que tienes abierto en QGIS: *Quitar* desmarca la capa o el grupo elegido.
 
 ### 4.4 Información, «Ver en el mapa» y clic derecho
 Al **pasar el ratón** por una capa ves su ruta, su SRC, el tipo de geometría y el número de elementos (o los píxeles y bandas si es ráster) y su tamaño:
@@ -222,7 +224,7 @@ El botón **Informe de capas…** muestra al instante lo que llevará el proyect
 
 ![Informe de capas](manual/informe_capas.png)
 
-- **Guardar…:** en PDF (para imprimir o adjuntar a una memoria), HTML o CSV (para Excel).
+- **Guardar…:** en PDF (A4 horizontal, para imprimir o adjuntar a una memoria; la cabecera de la tabla se repite en cada página), HTML o CSV (para Excel).
 - **Copiar:** copia la tabla para pegarla directamente en Excel o Word.
 
 ---
@@ -239,9 +241,10 @@ Pulsa **Crear proyecto**. Antes de copiar nada, el plugin comprueba que todo est
 - que la carpeta del proyecto no se mezcle con las de origen.
 
 Después:
-- La copia se hace en **segundo plano**, con el progreso abajo a la derecha de QGIS. Puedes seguir trabajando o cancelarla desde ahí.
+- La copia se hace en **segundo plano**, con el progreso abajo a la derecha de QGIS. Puedes seguir trabajando mientras tanto.
+- Mientras se crea, junto a *Crear proyecto* aparece el botón **Cancelar**.
 - Mientras se crea, el panel queda bloqueado: lo que había al pulsar *Crear proyecto* es lo que se crea.
-- Si la cancelas, no se guarda el proyecto; vuelve a pulsar *Crear proyecto* cuando quieras.
+- Si la cancelas, no se guarda el proyecto; vuelve a pulsar *Crear proyecto* cuando quieras (lo que ya se había copiado se sustituye).
 - Al terminar, el panel muestra el resultado: el número de capas, lo que ocupa el proyecto y cuánto ha tardado.
 
 ![Resultado](manual/resultado.png)
@@ -254,7 +257,7 @@ Después:
 
 Si algo no se ha podido hacer (una capa ilegible, un icono que no aparece, un servicio que no responde…), el mensaje sale en **naranja** con «⚠ N problemas», y el detalle está en el informe. El proyecto se crea igualmente con todo lo demás.
 
-**Limpiar** vacía el formulario para empezar otro proyecto.
+**Limpiar** vacía el formulario para empezar otro proyecto: quita las carpetas y bases de datos añadidas y desmarca todo. Se quedan, sin nada marcado, el bloque «Proyecto abierto en QGIS» (es lo que tienes abierto en QGIS) y tu lista de plantillas; el SRC elegido también se mantiene.
 
 ---
 
@@ -380,6 +383,10 @@ Ha pasado algo que el plugin no esperaba. Lo que tenías en el panel se conserva
 
 **Al cargar una configuración, dice que «tenía datos que no se entienden».**
 La configuración se ha editado a mano o viene de una versión más nueva del plugin. Se carga todo lo que se entiende y se ignora lo demás. Revisa el panel y vuelve a guardarla con 💾.
+
+**Abro en QGIS 3 un proyecto guardado con QGIS 4: sale sin SRC y los servicios web no cargan.**
+No lo provoca el plugin: pasa con cualquier proyecto guardado en QGIS 4, porque QGIS 4 lo escribe de una forma que QGIS 3 no entiende del todo. QGIS 3 no encuentra la opción que indica que el proyecto tiene SRC y lo abre «sin SRC» (cada capa conserva el suyo y se ve en su sitio). Y las direcciones de los WMS y WMTS se guardan codificadas (`https%3A%2F%2F…`), que QGIS 3 no sabe leer. Al revés no pasa: un proyecto de QGIS 3 se abre bien en QGIS 4.
+Qué hacer: si vas a compartir el proyecto con alguien que usa QGIS 3, **créalo con ProjectBuilder en QGIS 3**. Si ya lo tienes, en QGIS 3 ve a *Proyecto → Propiedades → SRC*, elige el SRC, vuelve a añadir los servicios web y guárdalo.
 
 **¿Modifica mis datos originales?**
 No. ProjectBuilder solo lee las capas de origen y escribe en la carpeta del proyecto.

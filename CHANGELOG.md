@@ -1,5 +1,23 @@
 # Changelog / Historial de versiones
 
+## 1.0.3 (2026-12-10) · correcciones de la prueba manual final
+- **Botón «Cancelar»** junto a «Crear proyecto» mientras se crea; antes solo se podía cancelar desde la barra de tareas de
+  QGIS (C09).
+- **Informe en PDF** rehecho: la cabecera de la tabla se repite en cada página, cada columna tiene su ancho (más para
+  «Capa» y «Detalle»), «Detalle» ya no repite «en proyecto.gpkg» en cada fila y el estilo es el de los informes de
+  Catastral GML Tools (I08).
+- **Quitar**: quita lo elegido (también una subcarpeta o un fichero) y la configuración lo recuerda (A21). En el bloque
+  «Proyecto abierto en QGIS», desmarca la capa en vez de negarse (A19).
+- **Capas arrastradas desde el panel Capas de QGIS**: se marcan en «Proyecto abierto en QGIS» y se dice (A19).
+- **Avisos que no se cortan** con el panel estrecho: el texto se ajusta en varias líneas (P12). Ningún aviso nombra
+  botones que ya no existen («+», «−») (P13).
+- **Buscar**: al borrar la búsqueda, las carpetas vuelven a quedar como estaban (A20).
+- **Configuraciones**: importar la misma configuración otra vez ya no crea «(2)», «(3)»…; si es distinta, pregunta antes de
+  sustituirla (K06). Guardar la que está cargada dice «actualizada» (K15). «Limpiar» explica lo que se queda (K14).
+- Manual: botón Cancelar, Quitar, Limpiar, importar configuraciones y una pregunta nueva sobre abrir en QGIS 3 un proyecto
+  guardado con QGIS 4 (sale sin SRC y sin sus servicios web: lo provoca QGIS 4 con cualquier proyecto, y se explica qué
+  hacer).
+
 ## 1.0.2 (2026-11-26) · seguridad antes de publicar
 - Las respuestas de los servicios web que definen entidades XML (`<!ENTITY>`, lo que usan los ataques «XML bomba» o para
   intentar leer ficheros del equipo) se rechazan con un aviso claro, en lugar de «respuesta no válida». La declaración

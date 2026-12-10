@@ -126,10 +126,31 @@ def totals(filas):
     }
 
 
+ANCHOS = (26, 12, 9, 7, 10, 9, 7, 20)  #% del ancho de la tabla de capas: más sitio para las columnas de texto (caso I08)
+
+
+def _cortable(texto):
+    """Texto escapado para una celda. Sin «nowrap»: con el ancho fijo de cada columna, Qt parte las líneas por los
+    espacios (y solo parte una palabra si ella sola no cabe en la columna)."""
+    return html.escape(str(texto))
+
+
+def _version():
+    """Versión del plugin (de metadata.txt), para el pie del informe."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'metadata.txt'), encoding='utf-8') as f:
+            return next((l.split('=', 1)[1].strip() for l in f if l.startswith('version=')), '')
+    except OSError:
+        return ''
+
+
 def report_html(titulo, datos, filas, vacias=(), problemas=()):
     """
-    Informe completo en HTML (sencillo: se ve igual en el navegador y en la ventana de QGIS).
+    Informe completo en HTML: se ve igual en la ventana de QGIS, en el navegador y en el PDF (A4 horizontal).
     datos: lista de (etiqueta, valor) para la cabecera. filas: resultado de layer_stats.
+    Pensado para que el PDF se lea bien (fila 4 de la prueba manual, caso I08): la cabecera de la tabla se repite en cada
+    página (<thead>) y cada columna tiene un ancho fijo, con más sitio para las de texto (antes el nombre iba en una sola
+    línea y dejaba «Detalle» en una tira estrecha). Estilo como el de los informes de Catastral GML Tools.
     """
     e = html.escape
     t = totals(filas)
@@ -138,38 +159,49 @@ def report_html(titulo, datos, filas, vacias=(), problemas=()):
         medida = (f"{number(f['superficie_ha'])} ha" if f['superficie_ha'] is not None
                   else f"{number(f['longitud_km'], 3)} km" if f['longitud_km'] is not None else '')
         elementos = number(f['elementos'], 0) if f['elementos'] is not None else ''
-        celdas.append(f"<tr><td class='c' nowrap>{e(f['nombre'])}</td><td class='c' nowrap>{e(f['grupo'])}</td>"
-                      f"<td class='t'>{e(f['tipo'])}</td><td class='n'>{elementos}</td><td class='n'>{medida}</td>"
-                      f"<td class='c' nowrap>{e(f['src'])}</td>"
-                      f"<td class='n'>{human_size(f['tamano']) if f['tamano'] is not None else ''}</td><td>{e(f['detalle'])}</td></tr>")
-    cabecera = ''.join(f"<tr><th>{e(k)}</th><td>{e(str(v))}</td></tr>" for k, v in datos)
+        tamano = human_size(f['tamano']) if f['tamano'] is not None else ''
+        celdas.append(f"<tr><td>{_cortable(f['nombre'])}</td><td>{_cortable(f['grupo'])}</td><td>{e(f['tipo'])}</td>"
+                      f"<td class='n'>{elementos}</td><td class='n'>{medida}</td><td class='src'>{e(f['src'])}</td>"
+                      f"<td class='n'>{tamano}</td><td class='d'>{_cortable(f['detalle'])}</td></tr>")
+    cabecera = ''.join(f"<tr><th width='22%'>{e(k)}</th><td>{_cortable(v)}</td></tr>" for k, v in datos)
     resumen = (f"<b>{t['capas']}</b> capa{'s' if t['capas'] != 1 else ''} · <b>{t['servicios']}</b> servicio"
                f"{'s' if t['servicios'] != 1 else ''} web · <b>{number(t['elementos'], 0)}</b> elementos · "
                f"<b>{number(t['superficie_ha'])}</b> ha de polígonos · <b>{number(t['longitud_km'], 3)}</b> km de líneas")
-    sin_datos = (f"<h2>Capas sin datos en la zona de trabajo</h2><p>{e(', '.join(vacias))}</p>" if vacias else '')
+    columnas = ('Capa', 'Grupo', 'Tipo', 'Elementos', 'Superficie / longitud', 'SRC', 'Tamaño', 'Detalle')
+    derecha = {'Elementos', 'Tamaño'}  #Números: alineados a la derecha, como sus celdas
+    titulos = ''.join(f"<th width='{a}%' class='{'n' if c in derecha else 't'}'>{e(c)}</th>" for c, a in zip(columnas, ANCHOS))
+    sin_datos = (f"<h2>Capas sin datos en la zona de trabajo</h2><p>{_cortable(', '.join(vacias))}</p>" if vacias else '')
     if problemas:  #Lo que no se pudo hacer al crear el proyecto
-        sin_datos += "<h2>Problemas</h2><ul>" + ''.join(f"<li>{e(p)}</li>" for p in problemas) + "</ul>"
+        sin_datos += "<h2>Problemas</h2><ul>" + ''.join(f"<li>{_cortable(p)}</li>" for p in problemas) + "</ul>"
+    version = _version()
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>{e(titulo)}</title>
 <style>
-body {{ font-family: Segoe UI, Arial, sans-serif; font-size: 10pt; margin: 16px; color: #222; }}
-h1 {{ font-size: 15pt; margin-bottom: 4px; }} h2 {{ font-size: 11pt; margin-top: 18px; }}
-table {{ border-collapse: collapse; margin-top: 6px; }}
-th, td {{ border: 1px solid #ccc; padding: 3px 6px; text-align: left; vertical-align: top; }}
-td.c {{ white-space: nowrap; }}  /* Nombre, grupo y SRC no se parten por la mitad (solo «Detalle» ocupa varias líneas) */
-th {{ background: #eef3e8; }} td.n {{ text-align: right; white-space: nowrap; }} td.t {{ white-space: nowrap; }}
-.resumen {{ background: #f6f8f4; border: 1px solid #d5e0c8; padding: 6px 8px; margin-top: 8px; }}
-.pie {{ color: #777; font-size: 8pt; margin-top: 18px; }}
+body {{ font-family: "Segoe UI", Arial, sans-serif; font-size: 9pt; color: #1d2327; }}
+h1 {{ color: #1f6f78; font-size: 15pt; margin: 0 0 6px 0; }}
+h2 {{ color: #1f6f78; font-size: 11pt; margin-top: 16px; margin-bottom: 4px; }}
+table {{ border-collapse: collapse; }}
+th, td {{ border: 1px solid #dee2e6; padding: 3px 5px; text-align: left; vertical-align: top; }}
+th {{ background-color: #f1f3f5; }}
+table.capas th {{ background-color: #e3eff0; }}
+td.n, th.n {{ text-align: right; white-space: nowrap; }}
+td.src {{ white-space: nowrap; }}
+td.d {{ color: #495057; }}
+.resumen {{ background-color: #f1f3f5; padding: 6px 8px; margin-top: 8px; }}
+.pie {{ color: #6c757d; font-size: 7.5pt; margin-top: 14px; }}
 </style></head><body>
 <h1>{e(titulo)}</h1>
-<table>{cabecera}</table>
+<table class="datos" width="100%">{cabecera}</table>
 <p class="resumen">{resumen}</p>
 <h2>Capas</h2>
-<table><tr><th>Capa</th><th>Grupo</th><th>Tipo</th><th>Elementos</th><th>Superficie / longitud</th><th>SRC</th><th>Tamaño</th><th>Detalle</th></tr>
-{''.join(celdas)}</table>
+<table class="capas" width="100%" cellspacing="0" cellpadding="3">
+<thead><tr>{titulos}</tr></thead>
+<tbody>{''.join(celdas)}</tbody>
+</table>
 {sin_datos}
-<p class="pie">Generado por ProjectBuilder el {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}.
-Superficies y longitudes medidas sobre el elipsoide (metros reales).</p>
+<p class="pie">Generado con ProjectBuilder{' ' + e(version) if version else ''} el {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}.
+Superficies y longitudes medidas sobre el elipsoide (metros reales). Las capas guardadas juntas en un GeoPackage no
+muestran tamaño propio: cuenta en «Tamaño del proyecto».</p>
 </body></html>
 """
 

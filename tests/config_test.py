@@ -116,9 +116,10 @@ COMPARTIR = tempfile.mkdtemp(prefix="pb_compartir_")
 Clase.ask_config_file = lambda self, guardar, propuesta='': os.path.join(COMPARTIR, 'urbanismo_compartida.json')
 c.config_chosen(c.configCombo.findText("Prueba Urbanismo"))
 exportada = c.export_current_config()
-importada = c.import_config_file(ruta=exportada)  #Ya hay una con ese nombre: se guarda como «Prueba Urbanismo (2)»
+importada = c.import_config_file(ruta=exportada)  #Ya está guardada exactamente igual: no se duplica, se elige esa (K06)
 elegida_importada = c.configCombo.currentText()
 c.add_dropped([exportada])  #Soltar el .json en el panel también la importa
+elegida_arrastrada = c.configCombo.currentText()
 nombres_compartir = [n for n, _ in configs.list_configs()]
 with open(exportada, encoding='utf-8') as f:
     contenido_exportado = json.load(f)
@@ -155,9 +156,10 @@ checks = {
     "abre la capa de la zona desde su fichero si no está abierta": reabierta,
     "avisa de la carpeta que ya no existe": len(avisos_c) == 1 and 'no_existe' in avisos_c[0],
     "Limpiar quita también la configuración": limpio,
-    "exportar e importar (con nombre nuevo si ya existe)": importada == "Prueba Urbanismo (2)" and elegida_importada == importada
+    "exportar e importar (sin duplicarla si ya está igual)": importada == "Prueba Urbanismo" and elegida_importada == importada
         and contenido_exportado.get('nombre') == "Prueba Urbanismo",
-    "arrastrar un .json de configuración al panel la importa": "Prueba Urbanismo (3)" in nombres_compartir,
+    "arrastrar un .json de configuración al panel la importa": elegida_arrastrada == "Prueba Urbanismo"
+        and "Prueba Urbanismo (2)" not in nombres_compartir,
     "un GeoJSON no se confunde con una configuración": geojson_no_es_config,
     "borrar la configuración": tras_borrar == [],
 }
